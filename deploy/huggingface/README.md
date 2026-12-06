@@ -17,5 +17,3 @@ This Space runs the website and the converter API from
 [github.com/Adithya-5369/unflatten-svg](https://github.com/Adithya-5369/unflatten-svg).
 
 API: `POST /api/vectorize?mode=auto|mono|lineart|layered` with the image bytes as the body; `GET /api/health`.
-
-A product by [Baffling Labs](https://www.linkedin.com/company/bafflinglabs/).
