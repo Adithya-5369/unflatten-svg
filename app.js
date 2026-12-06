@@ -96,35 +96,77 @@
     const ids = ["emoji_1f600", "emoji_1f3ae", "emoji_1f3c4-1f3fd", "mono_1f6b2", "emoji_1f6a3-200d-2642-fe0f"];
     const seq = ids.map(id => CASES.find(c => c.id === id)).filter(Boolean);
     if (!seq.length) return;
-    const stack = $("#stack"), pix = $("#pix"), anchors = $("#anchors"), phase = $$("#phase li");
+    const stack = $("#stack"), pix = $("#pix"), pixS = $("#pix-small"), anchors = $("#anchors"), phase = $$("#phase li");
+    const list = $("#live-layers"), code = $("#live-code"), status = $("#live-status");
     const setPhase = p => phase.forEach(li => li.classList.toggle("on", +li.dataset.p === p));
     const loadImg = src => new Promise(res => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = src; });
+    const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    const short = (v, n) => (v.length > n ? v.slice(0, n) + "…" : v);
+    function codeLine(s) {
+      const t = s.nodeName, a = k => s.getAttribute(k);
+      const keys = { circle: ["cx", "cy", "r"], ellipse: ["cx", "cy", "rx", "ry"], rect: ["x", "y", "width", "height"], polygon: ["points"], path: ["d"] }[t] || [];
+      const attrs = keys.filter(a).map(k => `${k}=<span class="v">"${esc(short(a(k), k === "d" || k === "points" ? 14 : 6))}"</span>`);
+      if (a("fill")) attrs.push(`fill=<span class="v">"${esc(short(a("fill"), 9))}"</span>`);
+      return `<span class="k">&lt;${t}</span> ${attrs.join(" ")}/&gt;`;
+    }
+    function pushCode(html) {
+      const line = document.createElement("span"); line.innerHTML = html; code.appendChild(line);
+      while (code.children.length > 14) code.firstChild.remove();
+    }
+    const layerItem = (el, base) => {
+      const d = describe(el), f = fillOf(el, base);
+      const main = d.kind.replace(/^./, ch => ch.toUpperCase());
+      return `<li><span class="sw" style="background:${f}"></span><span>${esc(main)}<small>${esc(String(f).toLowerCase())}</small></span></li>`;
+    };
 
     async function show(c, still) {
-      stack.innerHTML = ""; anchors.innerHTML = ""; stack.classList.remove("exploded"); stack.style.opacity = 1;
+      stack.innerHTML = ""; anchors.innerHTML = ""; list.innerHTML = ""; code.innerHTML = "";
+      stack.classList.remove("exploded"); stack.style.opacity = 1;
+      $("#win-title").textContent = `${c.title.toLowerCase().replace(/\s+/g, "-")}.png → layers.svg`;
+      $("#win-badge").textContent = KINDNAME[c.kind] || "Colour art";
       const base = parseSVG(c.ours_svg, "hb-");
       const vb = base.getAttribute("viewBox"); anchors.setAttribute("viewBox", vb); anchors.setAttribute("preserveAspectRatio", "xMidYMid meet");
-      const n = drawables(base).length;
-      drawables(base).forEach((_, i) => {
+      const layersEls = drawables(base), n = layersEls.length;
+      layersEls.forEach((_, i) => {
         const s = parseSVG(c.ours_svg, `h${uid++}-`), kids = drawables(s);
         kids.forEach((k, j) => { if (j !== i) k.remove(); });
         const sheet = document.createElement("div"); sheet.className = "sheet"; sheet.style.setProperty("--i", i); sheet.appendChild(s); stack.appendChild(sheet);
       });
       stack.style.setProperty("--gap", `${Math.max(12, Math.min(34, 210 / n))}px`);
-      const shapes = $$(".sheet path, .sheet circle, .sheet ellipse, .sheet rect, .sheet polygon", stack).filter(s => !s.closest('[data-role="stage"]'));
+      const sheets = $$(".sheet", stack);
+      const shapesOf = sh => $$("path, circle, ellipse, rect, polygon", sh).filter(s => !s.closest('[data-role="stage"]'));
+      const shapes = sheets.flatMap(shapesOf);
       const im = await loadImg(c.input);
-      const ctx = pix.getContext("2d"); ctx.clearRect(0, 0, 24, 24); if (im) ctx.drawImage(im, 0, 0, 24, 24);
-      if (still) { ctx.clearRect(0, 0, 24, 24); pix.style.opacity = 0; stack.classList.add("exploded"); setPhase(3); return; }
+      [pix, pixS].forEach(cv => { const x = cv.getContext("2d"); x.clearRect(0, 0, 24, 24); if (im) x.drawImage(im, 0, 0, 24, 24); });
+      const meta = c.meta || {}, total = meta.layers ?? layersEls.filter(e => !isBg(e)).length, nsh = meta.shapes ?? shapes.length;
+      const finalStatus = `${KINDNAME[c.kind] || "Colour art"}: ${total} layer${total === 1 ? "" : "s"}, ${nsh} shape${nsh === 1 ? "" : "s"}`;
+      if (still) {
+        pix.style.opacity = 0; stack.classList.add("exploded"); setPhase(3); status.textContent = finalStatus;
+        layersEls.slice().reverse().forEach(el => { if (!isBg(el)) list.insertAdjacentHTML("beforeend", layerItem(el, base)); });
+        shapes.slice(0, 14).forEach(s => pushCode(codeLine(s)));
+        return;
+      }
       // 0 raster
-      setPhase(0); pix.style.opacity = 1; stack.style.visibility = "hidden";
+      setPhase(0); status.textContent = "Reading pixels"; pix.style.opacity = 1; stack.style.visibility = "hidden";
       await wait(1100);
-      // 1 trace: outlines draw themselves, anchor points pop in
+      // 1 trace: outlines draw layer by layer, anchors pop, the layer list and the SVG source fill in
       setPhase(1); stack.style.visibility = "visible";
       shapes.forEach(s => { s.style.transition = "none"; s.classList.add("trace"); });
-      shapes.forEach((s, k) => {
-        let len = 0; try { len = s.getTotalLength(); } catch (e) { len = 0; }
-        if (len) s.animate([{ strokeDasharray: len, strokeDashoffset: len }, { strokeDasharray: len, strokeDashoffset: 0 }],
-          { duration: 1100, delay: Math.min(k * 45, 700), easing: "cubic-bezier(.5,0,.2,1)", fill: "both" });
+      const per = Math.max(120, Math.min(420, 2100 / n));
+      sheets.forEach((sh, i) => {
+        const el = layersEls[i];
+        setTimeout(() => {
+          shapesOf(sh).forEach(s => {
+            let len = 0; try { len = s.getTotalLength(); } catch (e) { len = 0; }
+            if (len) s.animate([{ strokeDasharray: len, strokeDashoffset: len }, { strokeDasharray: len, strokeDashoffset: 0 }], { duration: 900, easing: "cubic-bezier(.5,0,.2,1)", fill: "both" });
+            pushCode(codeLine(s));
+          });
+          if (!isBg(el)) {
+            list.insertAdjacentHTML("afterbegin", layerItem(el, base));
+            while (list.children.length > 11) list.lastChild.remove();
+          }
+          status.textContent = `Tracing layer ${i + 1} of ${n}`;
+        }, i * per);
       });
       const W = parseFloat(vb.split(/\s+/)[2]) || 512, r = W / 150;
       const pts = shapes.flatMap(s => anchorsOf(s).filter(p => !p.handle).map(p => ({ ...p, tf: s.getAttribute("transform") })));
@@ -133,19 +175,19 @@
         if (!isFinite(p.x) || !isFinite(p.y)) return;
         const g = mk("g", p.tf ? { transform: p.tf } : {});
         const rc = mk("rect", { x: p.x - r, y: p.y - r, width: 2 * r, height: 2 * r, class: "pop" });
-        rc.style.animationDelay = `${300 + Math.min(k * 9, 1000)}ms`; g.appendChild(rc); anchors.appendChild(g);
+        rc.style.animationDelay = `${300 + Math.min(k * 10, 1600)}ms`; g.appendChild(rc); anchors.appendChild(g);
       });
-      pix.style.opacity = .35;
-      await wait(2000);
+      pix.style.opacity = .3;
+      await wait(n * per + 1000);
       // 2 fill
-      setPhase(2);
+      setPhase(2); status.textContent = "Filling shapes";
       shapes.forEach(s => { s.style.transition = "fill-opacity .7s ease, stroke-width .7s ease"; s.classList.remove("trace"); s.getAnimations().forEach(a => a.cancel()); });
       anchors.style.transition = "opacity .5s"; anchors.style.opacity = 0; pix.style.opacity = 0;
       await wait(1000);
       // 3 layers fan out, then settle
-      setPhase(3); anchors.innerHTML = ""; anchors.style.opacity = 1;
+      setPhase(3); status.textContent = finalStatus; anchors.innerHTML = ""; anchors.style.opacity = 1;
       stack.classList.add("exploded");
-      await wait(2800);
+      await wait(3000);
       stack.classList.remove("exploded");
       await wait(1300);
       stack.style.transition = "transform 1.2s cubic-bezier(.2,.8,.2,1), opacity .5s"; stack.style.opacity = 0;
@@ -292,14 +334,14 @@
       t.addEventListener("keydown", e => { const d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0; if (d) { const n = tabs[(i + d + tabs.length) % tabs.length]; show(n); n.focus(); } });
     });
     $$(".panel pre").forEach(pre => {
-      const b = document.createElement("button"); b.type = "button"; b.className = "btn btn-ghost btn-sm copy"; b.textContent = "Copy";
+      const b = document.createElement("button"); b.type = "button"; b.className = "btn btn-dark btn-sm copy"; b.textContent = "Copy";
       b.addEventListener("click", () => copy(b, pre.textContent)); pre.parentNode.insertBefore(b, pre);
     });
     // header line on scroll + gentle reveal of sections
     const nav = $(".nav"); const onScroll = () => nav.classList.toggle("scrolled", scrollY > 8); onScroll(); addEventListener("scroll", onScroll, { passive: true });
     if ("IntersectionObserver" in window && !reduceMotion) {
       const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }), { threshold: .12 });
-      $$(".trio, .block").forEach(el => { el.classList.add("reveal"); io.observe(el); });
+      $$(".works, .sec, .card").forEach(el => { el.classList.add("reveal"); io.observe(el); });
     }
   }
 
