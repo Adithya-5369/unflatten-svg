@@ -1,6 +1,6 @@
 # Project website
 
-Static product page: animated hero (raster -> trace -> fill -> layers), converter (needs the local server), example viewer (replay, X-ray, anchor points, layers,
+Launch-style product page: live app-window hero (raster -> trace -> fill -> layers, layer list and SVG source build up live), bento feature cards, converter (needs the local server), example viewer (replay, X-ray, anchor points, layers,
 download), how it works, code, citation. Benchmarks and comparisons live in the repo README, not on the page. No build step, no libraries.
 
 | file | what it is |
