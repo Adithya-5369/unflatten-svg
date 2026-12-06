@@ -3,22 +3,32 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Layered SVG: pixels in, layers out</title>
-<meta name="description" content="Turn an icon, emoji, logo or drawing into an editable SVG with real shapes, completed hidden parts and ordered layers. Open source, runs on your CPU.">
-<meta name="theme-color" content="#0a0b14">
+<title>unflatten.svg: image to SVG, layer by layer</title>
+<meta name="description" content="Image to SVG, layer by layer. Real shapes, hidden parts filled in, every layer ready to edit. Open source, runs on your CPU.">
+<meta name="theme-color" content="#f4f6f9">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<div class="bg" aria-hidden="true"><div class="bg-grid"></div><div class="bg-glow"></div></div>
+<div class="bg" aria-hidden="true">
+  <svg class="bp" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMin slice">
+    <line class="draw" x1="0" y1="330" x2="1440" y2="330"/>
+    <path class="draw" d="M150 60 V330"/>
+    <path class="draw" d="M1070 90 H1170 V200"/>
+    <path class="draw" d="M1290 330 V560 H1100"/>
+    <path class="arrow" d="M292 322 L308 330 L292 338 Z M326 322 L310 330 L326 338 Z"/>
+    <path class="arrow" d="M1118 322 L1102 330 L1118 338 Z"/>
+    <circle class="node" cx="150" cy="330" r="4"/><circle class="node" cx="1290" cy="330" r="4"/><circle class="node" cx="1170" cy="90" r="3"/>
+  </svg>
+</div>
 
 <header class="nav">
   <div class="nav-in">
-    <a class="brand" href="#top" aria-label="Layered SVG, back to top">
+    <a class="brand" href="#top" aria-label="unflatten.svg, back to top">
       <svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 15l9 5 9-5"/><path d="M3 9.5l9 5 9-5L12 4.5z"/></svg>
-      <span>Layered SVG</span>
+      <span class="wordmark">unflatten<b>.svg</b></span>
     </a>
     <nav aria-label="Sections">
       <a href="#features">Features</a>
@@ -37,15 +47,17 @@
 <main id="top">
   <!-- ============ hero ============ -->
   <section class="hero" aria-labelledby="hero-title">
-    <a class="pill" href="#features"><span class="pill-tag">New</span> One-colour icons now come out as a single path</a>
-    <h1 id="hero-title"><span class="grad">Pixels in.</span><br>Layers out.</h1>
-    <p class="lede">Turn any icon, emoji, logo or drawing into an SVG a designer could have made. Real shapes, hidden parts drawn whole,
-      every layer named and in order.</p>
+    <h1 id="hero-title">Image to SVG, <span style="white-space:nowrap">layer by layer.</span><br><span class="l2">Not a flat trace.<svg class="scribble" viewBox="0 0 300 40" aria-hidden="true"><path pathLength="1" d="M4 26 C 30 6, 44 36, 70 18 S 112 8, 130 24 S 172 34, 192 16 S 236 10, 254 26 S 284 30, 296 12"/></svg></span></h1>
+    <p class="lede">Real shapes, hidden parts filled in, every layer ready to edit.</p>
     <div class="cta">
-      <a class="btn btn-light" href="#try">Convert an image</a>
-      <a class="btn btn-dark" href="https://github.com/Adithya-5369/progressive-layered-svg"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0a8 8 0 00-2.53 15.59c.4.07.55-.17.55-.38v-1.34c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.06-.49.06-.49.8.06 1.23.83 1.23.83.72 1.23 1.88.87 2.34.67.07-.52.28-.87.5-1.07-1.78-.2-3.65-.89-3.65-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 014 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.66 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 008 0z"/></svg>Star on GitHub</a>
+      <a class="btn btn-light" href="#try"><svg viewBox="0 0 24 24" aria-hidden="true" style="fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round"><path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3"/></svg>Convert an image</a>
+      <a class="btn btn-outline" href="https://github.com/Adithya-5369/progressive-layered-svg"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0a8 8 0 00-2.53 15.59c.4.07.55-.17.55-.38v-1.34c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.06-.49.06-.49.8.06 1.23.83 1.23.83.72 1.23 1.88.87 2.34.67.07-.52.28-.87.5-1.07-1.78-.2-3.65-.89-3.65-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 014 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.66 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 008 0z"/></svg>Star on GitHub</a>
     </div>
-    <p class="hero-note">Open source &middot; runs on your CPU &middot; no account</p>
+
+    <div class="detects">
+      <h2>unflatten.svg finds <span class="rot" id="rot"><span>hidden parts</span></span>.</h2>
+      <p>Watch a flat image come apart.</p>
+    </div>
 
     <!-- live product window -->
     <div class="window" aria-label="Live demo: an image is traced into layers" role="img">
@@ -75,73 +87,67 @@
       </div>
       <div class="win-status">
         <span id="live-status">Reading pixels</span>
-        <ol class="phase" id="phase"><li data-p="0">Raster</li><li data-p="1">Trace</li><li data-p="2">Fill</li><li data-p="3">Layers</li></ol>
+        <div class="progress" aria-hidden="true"><i id="progress-bar"></i></div>
+        <ol class="phase" id="phase" hidden><li data-p="0"></li><li data-p="1"></li><li data-p="2"></li><li data-p="3"></li></ol>
       </div>
     </div>
   </section>
 
   <section class="works" aria-label="Works with">
-    <p>Opens straight in</p>
-    <ul><li>Figma</li><li>Illustrator</li><li>Inkscape</li><li>Webflow</li><li>Affinity</li><li>every browser</li></ul>
+    <p>Opens in <b>Figma</b>, <b>Illustrator</b>, <b>Inkscape</b>, <b>Webflow</b>, <b>Affinity</b> and every browser.</p>
   </section>
 
   <!-- ============ features (bento) ============ -->
   <section id="features" class="sec" aria-labelledby="f-title">
-    <p class="eyebrow">Why it is different</p>
-    <h2 class="sec-title" id="f-title">Not a trace. A redraw.</h2>
-    <p class="sec-sub">Layered SVG works out the shapes a designer actually drew, including the parts you cannot see.</p>
+    <span class="eyebrow">Features</span>
+    <h2 class="sec-title" id="f-title">Not a trace. A <span class="hl">redraw</span>.</h2>
+    <p class="sec-sub">It works out the shapes a designer actually drew, including the parts you cannot see.</p>
     <div class="bento">
-      <article class="card c-wide">
+      <article class="card b-hero">
         <div class="viz viz-amodal" aria-hidden="true">
-          <svg viewBox="0 0 320 160"><circle class="hid-out" cx="130" cy="80" r="52"/><circle class="hid-fill" cx="130" cy="80" r="52"/><rect class="front" x="150" y="38" width="96" height="84" rx="14"/></svg>
+          <svg viewBox="0 0 320 220"><circle class="hid-out" cx="135" cy="110" r="70"/><circle class="hid-fill" cx="135" cy="110" r="70"/><rect class="front" x="160" y="52" width="122" height="116" rx="18"/></svg>
         </div>
-        <h3>Covered parts come back</h3>
-        <p>When one shape covers another, the one underneath is still drawn whole. Move the top shape and nothing is missing.</p>
+        <div class="card-copy"><h3>Covered parts come back</h3>
+        <p>When one shape covers another, the one underneath is still drawn whole. Move the top shape and nothing is missing.</p></div>
       </article>
-      <article class="card">
+      <article class="card b-wide">
         <div class="viz viz-geo" aria-hidden="true">
-          <svg viewBox="0 0 160 160"><circle class="geo-c" cx="80" cy="80" r="48"/><line class="geo-r" x1="80" y1="80" x2="128" y2="80"/>
-            <rect class="pt" x="76" y="76" width="8" height="8"/><rect class="pt" x="124" y="76" width="8" height="8"/><rect class="pt" x="76" y="28" width="8" height="8"/><rect class="pt" x="28" y="76" width="8" height="8"/><rect class="pt" x="76" y="124" width="8" height="8"/></svg>
-          <code class="tag">&lt;circle r="48"/&gt;</code>
+          <svg viewBox="0 0 320 160"><circle class="geo-c" cx="110" cy="80" r="52"/><line class="geo-r" x1="110" y1="80" x2="162" y2="80"/>
+            <rect class="pt" x="106" y="76" width="8" height="8"/><rect class="pt" x="158" y="76" width="8" height="8"/><rect class="pt" x="106" y="24" width="8" height="8"/><rect class="pt" x="54" y="76" width="8" height="8"/><rect class="pt" x="106" y="128" width="8" height="8"/>
+            <text x="196" y="74" class="geo-t">&lt;circle</text><text x="196" y="96" class="geo-t">  r="52"/&gt;</text></svg>
         </div>
-        <h3>Real geometry</h3>
-        <p>A circle is a circle, a box is a rect. Exact lines and few-node curves, sub-pixel accurate.</p>
+        <div class="card-copy"><h3>Real geometry</h3><p>A circle is a circle, a box is a rect. Exact lines and few-node curves, sub-pixel accurate.</p></div>
       </article>
       <article class="card">
         <div class="viz viz-mono" aria-hidden="true">
           <svg viewBox="0 0 160 160"><path class="heart" d="M80 132C38 104 22 80 22 58c0-17 13-30 30-30 12 0 22 7 28 17 6-10 16-17 28-17 17 0 30 13 30 30 0 22-16 46-58 74z"/></svg>
-          <span class="count">1 layer</span>
         </div>
-        <h3>Knows what it sees</h3>
-        <p>A one-colour icon becomes one path. Line art keeps full detail. Colour art gets layers.</p>
+        <div class="card-copy"><h3>One colour, one path</h3><p>Detected automatically. Nothing extra in the file.</p></div>
       </article>
       <article class="card">
         <div class="viz viz-layers" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
-        <h3>Layers in order</h3>
-        <p>Grouped into objects, stacked back to front, each one checked by rendering before it is kept.</p>
+        <div class="card-copy"><h3>Layers in order</h3><p>Grouped, stacked back to front, each checked by rendering.</p></div>
       </article>
       <article class="card">
         <div class="viz viz-alpha" aria-hidden="true">
           <svg viewBox="0 0 160 160"><circle cx="80" cy="80" r="46" fill="#ffcc4d"/><ellipse cx="64" cy="70" rx="6" ry="10" fill="#664500"/><ellipse cx="96" cy="70" rx="6" ry="10" fill="#664500"/><path d="M56 94q24 24 48 0" fill="none" stroke="#664500" stroke-width="7" stroke-linecap="round"/></svg>
         </div>
-        <h3>Transparency kept</h3>
-        <p>Transparent PNGs stay transparent: no background shape is added to the SVG.</p>
+        <div class="card-copy"><h3>Transparency kept</h3><p>No background shape is added.</p></div>
       </article>
-      <article class="card c-full">
+      <article class="card b-term">
         <div class="viz viz-term" aria-hidden="true">
           <pre><span class="t-p">$</span> python -m src.semantic.convert heart.png heart.svg
 <span class="t-o">{"kind": "mono", "layers": 1, "shapes": 1, "sec": 2.1}</span></pre>
         </div>
-        <h3>Runs on your machine</h3>
-        <p>Plain Python on a CPU. No GPU, no upload to anyone's server, no account. A one-colour icon converts in about two seconds.</p>
+        <div class="card-copy"><h3>Runs on your machine</h3><p>Plain Python on a CPU. No GPU, no upload, no account.</p></div>
       </article>
     </div>
   </section>
 
   <!-- ============ try ============ -->
   <section id="try" class="sec" aria-labelledby="try-title">
-    <p class="eyebrow">Try it</p>
-    <h2 class="sec-title" id="try-title">Drop an image.</h2>
+    <span class="eyebrow">Try it</span>
+    <h2 class="sec-title" id="try-title">Drop an <span class="hl">image</span>.</h2>
     <div class="try">
       <label class="drop" id="drop">
         <input type="file" id="file" accept="image/png,image/jpeg,image/webp,image/gif,image/bmp">
@@ -164,7 +170,8 @@
   <!-- ============ examples ============ -->
   <section id="examples" class="sec" aria-labelledby="ex-title">
     <div class="sec-head">
-      <div><p class="eyebrow">Examples</p><h2 class="sec-title" id="ex-title">Open any layer.</h2></div>
+      <div><span class="eyebrow">Examples</span>
+      <h2 class="sec-title" id="ex-title">Open any <span class="hl">layer</span>.</h2></div>
       <div class="filters" role="group" aria-label="Filter examples">
         <button type="button" data-level="all" aria-pressed="true">All</button>
         <button type="button" data-level="emoji" aria-pressed="false">Emoji</button>
@@ -209,13 +216,49 @@
 
   <!-- ============ how ============ -->
   <section id="how" class="sec" aria-labelledby="how-title">
-    <p class="eyebrow">How it works</p>
-    <h2 class="sec-title" id="how-title">Four steps, every layer checked.</h2>
-    <ol class="steps">
-      <li><span class="num">01</span><h3>Recognise</h3><p>One colour, line art or colour art. An object on a plain page is cropped so all detail goes to it.</p></li>
-      <li><span class="num">02</span><h3>Complete</h3><p>Regions are ordered back to front; each covered shape grows only behind the ones in front.</p></li>
-      <li><span class="num">03</span><h3>Fit geometry</h3><p>Circles, rectangles, polygons, exact lines and few-node curves, matched to sub-pixel accuracy.</p></li>
-      <li><span class="num">04</span><h3>Build and check</h3><p>Layers go in one by one; each is rendered, and a layer that makes it worse is undone.</p></li>
+    <div class="how-head">
+      <div><span class="eyebrow">How it works</span>
+      <h2 class="sec-title" id="how-title">From a flat image to<br>editable layers in 4 steps.</h2></div>
+      <p>If you can open a PNG, you can use unflatten.svg. Every layer is checked by rendering before it stays.</p>
+    </div>
+    <ol class="rows" role="list">
+      <li class="row">
+        <div class="row-copy"><span class="row-num">01<small>/ 04</small></span><h3>Recognise the image</h3>
+          <p>One colour, line art or colour art. An object on a plain page is cropped so all the detail goes to it.</p></div>
+        <div class="row-card" aria-hidden="true"><svg viewBox="0 0 520 300">
+          <rect x="70" y="60" width="180" height="180" rx="14" fill="#fff" stroke="#cfd7e3"/><circle cx="160" cy="150" r="56" fill="#ffcc4d"/>
+          <ellipse cx="141" cy="138" rx="7" ry="11" fill="#664500"/><ellipse cx="179" cy="138" rx="7" ry="11" fill="#664500"/><path d="M132 166q28 26 56 0" fill="none" stroke="#664500" stroke-width="7" stroke-linecap="round"/>
+          <rect x="94" y="84" width="132" height="132" fill="none" stroke="#1f5eff" stroke-width="1.5" stroke-dasharray="5 5"/>
+          <rect x="300" y="96" width="150" height="34" rx="17" fill="#e9f0ff"/><text class="blbl" x="318" y="118">kind: layered</text>
+          <rect x="300" y="142" width="150" height="34" rx="17" fill="#f4f6f9"/><text class="lbl" x="318" y="164">crop: 132 × 132</text>
+          <rect x="300" y="188" width="150" height="34" rx="17" fill="#f4f6f9"/><text class="lbl" x="318" y="210">colours: 2</text></svg></div>
+      </li>
+      <li class="row">
+        <div class="row-copy"><span class="row-num">02<small>/ 04</small></span><h3>Complete what is hidden</h3>
+          <p>Regions are ordered back to front; each covered shape grows only behind the shapes in front of it.</p></div>
+        <div class="row-card" aria-hidden="true"><svg viewBox="0 0 520 300">
+          <circle cx="210" cy="150" r="80" fill="#ffcc4d"/><circle cx="210" cy="150" r="80" fill="none" stroke="#1f5eff" stroke-width="2" stroke-dasharray="6 6"/>
+          <rect x="245" y="78" width="150" height="144" rx="20" fill="#1f5eff"/>
+          <text class="blbl" x="96" y="262">hidden part, restored</text><text class="lbl" x="300" y="250">z = 2 (front)</text></svg></div>
+      </li>
+      <li class="row">
+        <div class="row-copy"><span class="row-num">03<small>/ 04</small></span><h3>Fit real geometry</h3>
+          <p>Circles, rectangles, polygons, exact lines and few-node curves, matched to sub-pixel accuracy.</p></div>
+        <div class="row-card" aria-hidden="true"><svg viewBox="0 0 520 300">
+          <circle cx="170" cy="150" r="70" fill="none" stroke="#1f5eff" stroke-width="2"/><line x1="170" y1="150" x2="240" y2="150" stroke="#1f5eff" stroke-dasharray="3 3"/>
+          <g fill="#fff" stroke="#1f5eff" stroke-width="1.5"><rect x="166" y="146" width="8" height="8"/><rect x="236" y="146" width="8" height="8"/><rect x="166" y="76" width="8" height="8"/><rect x="96" y="146" width="8" height="8"/><rect x="166" y="216" width="8" height="8"/></g>
+          <text class="blbl" x="290" y="136">&lt;circle cx="170"</text><text class="blbl" x="290" y="158" xml:space="preserve">  cy="150" r="70"/&gt;</text><text class="lbl" x="290" y="190">3 numbers, not 300</text></svg></div>
+      </li>
+      <li class="row">
+        <div class="row-copy"><span class="row-num">04<small>/ 04</small></span><h3>Build and check each layer</h3>
+          <p>Layers go in one at a time. Each is rendered and compared, and a layer that makes the picture worse is undone.</p></div>
+        <div class="row-card" aria-hidden="true"><svg viewBox="0 0 520 300">
+          <g transform="translate(80 70)"><rect width="160" height="34" rx="8" fill="#f4f6f9" stroke="#e2e7ef"/><text class="lbl" x="14" y="22">layer_1_background</text></g>
+          <g transform="translate(80 116)"><rect width="160" height="34" rx="8" fill="#e9f0ff" stroke="#b9cdfb"/><text class="blbl" x="14" y="22">tree_1 (object)</text></g>
+          <g transform="translate(80 162)"><rect width="160" height="34" rx="8" fill="#f4f6f9" stroke="#e2e7ef"/><text class="lbl" x="14" y="22">layer_3_details</text></g>
+          <path d="M258 133h40" stroke="#1f5eff" stroke-width="1.5"/><circle cx="300" cy="133" r="3" fill="#1f5eff"/>
+          <rect x="316" y="92" width="134" height="82" rx="12" fill="#fff" stroke="#e2e7ef"/><text class="lbl" x="332" y="122">render check</text><text class="blbl" x="332" y="150">kept: better</text></svg></div>
+      </li>
     </ol>
     <details class="arch">
       <summary>See the full architecture</summary>
@@ -228,8 +271,8 @@
   <section id="developers" class="sec" aria-labelledby="dev-title">
     <div class="dev">
       <div>
-        <p class="eyebrow">Developers</p>
-        <h2 class="sec-title" id="dev-title">Three lines to your first SVG.</h2>
+        <span class="eyebrow">Developers</span>
+        <h2 class="sec-title" id="dev-title">Three lines to your first <span class="hl">.svg</span></h2>
         <p class="sec-sub">A command line, a Python function and a local web API. Python 3.11+, CPU only.</p>
         <div class="tabs" role="tablist" aria-label="Ways to run">
           <button type="button" role="tab" aria-selected="true" aria-controls="c-install" id="t-install">Install</button>
@@ -266,8 +309,9 @@ curl -X POST --data-binary @icon.png "localhost:8000/api/vectorize?mode=auto"</c
 
   <!-- ============ faq ============ -->
   <section id="faq" class="sec" aria-labelledby="faq-title">
-    <p class="eyebrow">FAQ</p>
-    <h2 class="sec-title" id="faq-title">Questions.</h2>
+    <div class="faq-wrap">
+    <div><span class="eyebrow">FAQ</span><h2 class="sec-title" id="faq-title">Questions<span class="hl">?</span></h2>
+      <p class="sec-sub">Anything else? Open an issue on GitHub.</p></div>
     <div class="faq">
       <details><summary>What images work best?</summary><p>Flat artwork: icons, emoji, logos, badges, stickers, line drawings and seals. Photographs and heavy textures are out of scope.</p></details>
       <details><summary>Can I edit the result in Figma or Illustrator?</summary><p>Yes. The output is a plain SVG with one group per object, shapes in back-to-front order and the hidden parts kept, so you can move a shape and find a complete shape underneath.</p></details>
@@ -275,21 +319,12 @@ curl -X POST --data-binary @icon.png "localhost:8000/api/vectorize?mode=auto"</c
       <details><summary>What does "one layer" mean?</summary><p>When the image is a single colour on a plain background, it is written as exactly one path. Auto mode detects this for you.</p></details>
       <details><summary>Is it open source?</summary><p>Yes, the code, the examples and the architecture are on GitHub.</p></details>
     </div>
-  </section>
-
-  <!-- ============ cta ============ -->
-  <section class="sec">
-    <div class="cta-band">
-      <h2>Turn your next icon into layers.</h2>
-      <div class="cta">
-        <a class="btn btn-light" href="#try">Convert an image</a>
-        <a class="btn btn-dark" href="https://github.com/Adithya-5369/progressive-layered-svg">View on GitHub</a>
-      </div>
     </div>
   </section>
 
+
   <section id="cite" class="sec cite" aria-labelledby="cite-title">
-    <h2 class="cite-title" id="cite-title">Cite</h2>
+    <h2 class="cite-title" id="cite-title">Cite <span class="hl">this</span></h2>
     <div class="bib">
       <button type="button" class="btn btn-dark btn-sm" id="copy-bib">Copy</button>
 <pre><code id="bib">@misc{progressivelayeredsvg2026,
@@ -305,19 +340,20 @@ curl -X POST --data-binary @icon.png "localhost:8000/api/vectorize?mode=auto"</c
 
 <footer class="foot">
   <div class="foot-in">
-    <div>
-      <a class="brand" href="#top"><svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 15l9 5 9-5"/><path d="M3 9.5l9 5 9-5L12 4.5z"/></svg><span>Layered SVG</span></a>
-      <p class="foot-brand">A product by <a href="https://www.linkedin.com/company/bafflinglabs/" target="_blank" rel="noopener">Baffl Labs</a></p>
-    </div>
+    <a class="brand" href="#top"><svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 15l9 5 9-5"/><path d="M3 9.5l9 5 9-5L12 4.5z"/></svg><span class="wordmark">unflatten<b>.svg</b></span></a>
     <nav class="foot-links" aria-label="Footer">
       <a href="#features">Features</a><a href="#examples">Examples</a><a href="#developers">Developers</a>
       <a href="https://github.com/Adithya-5369/progressive-layered-svg">GitHub</a><a href="#cite">Cite</a>
     </nav>
   </div>
-  <p class="foot-fine">B.Tech major project, NIT Andhra Pradesh. Emoji examples: Twemoji, CC-BY 4.0.</p>
+  <p class="foot-credit">a product by <a href="https://www.linkedin.com/company/bafflinglabs/" target="_blank" rel="noopener">Baffling Labs</a></p>
 </footer>
 
+<a class="btn btn-light float-cta" id="float-cta" href="#try"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3"/></svg>Convert an image</a>
+
+<script src="config.js"></script>
 <script src="cases.js"></script>
 <script src="app.js"></script>
+<script src="extras.js"></script>
 </body>
 </html>

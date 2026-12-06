@@ -1,4 +1,4 @@
-/* Layered SVG: product page logic (no dependencies). */
+/* unflatten.svg: product page logic (no dependencies). */
 (() => {
   "use strict";
   const $ = (s, r = document) => r.querySelector(s);
@@ -98,7 +98,8 @@
     if (!seq.length) return;
     const stack = $("#stack"), pix = $("#pix"), pixS = $("#pix-small"), anchors = $("#anchors"), phase = $$("#phase li");
     const list = $("#live-layers"), code = $("#live-code"), status = $("#live-status");
-    const setPhase = p => phase.forEach(li => li.classList.toggle("on", +li.dataset.p === p));
+    const bar = $("#progress-bar");
+    const setPhase = p => { phase.forEach(li => li.classList.toggle("on", +li.dataset.p === p)); if (bar) bar.style.width = `${(p + 1) * 25}%`; };
     const loadImg = src => new Promise(res => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = src; });
     const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
     const short = (v, n) => (v.length > n ? v.slice(0, n) + "…" : v);
@@ -346,10 +347,13 @@
   }
 
   // ---------- converter (needs website/serve.py) ----------
+  // API_BASE comes from config.js: empty = same server as the page, else a hosted converter.
+  const API_BASE = String(window.UNFLATTEN_API || "").replace(/\/+$/, "");
+  const api = p => API_BASE ? `${API_BASE}/api/${p}` : `api/${p}`;
   async function demo() {
     const drop = $("#drop"), input = $("#file"), status = $("#demo-status");
     let online = false;
-    try { online = location.protocol.startsWith("http") && (await fetch("api/health", { cache: "no-store" })).ok; } catch (e) { online = false; }
+    try { online = (API_BASE || location.protocol.startsWith("http")) && (await fetch(api("health"), { cache: "no-store" })).ok; } catch (e) { online = false; }
     if (!online) {
       drop.classList.add("disabled"); input.disabled = true; $("#offline").hidden = false; $("#modes").classList.add("off");
       $(".drop-title", drop).textContent = "Runs on your machine"; $("#drop-sub").textContent = "Start the local converter to upload.";
@@ -362,7 +366,7 @@
       status.textContent = `Converting ${file.name}…`;
       drop.classList.add("busy"); input.disabled = true;
       try {
-        const r = await fetch(`api/vectorize?mode=${encodeURIComponent(mode)}`, { method: "POST", body: file });
+        const r = await fetch(api(`vectorize?mode=${encodeURIComponent(mode)}`), { method: "POST", body: file });
         const j = await r.json();
         if (!r.ok) throw new Error(j.error || "The converter could not read this image.");
         const id = `upload_${Date.now()}`;
