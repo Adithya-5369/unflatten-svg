@@ -3,7 +3,7 @@
 **Images back into the layers they were drawn with.** Upload an icon, emoji, logo or drawing; get an SVG a designer
 could have made: real geometric shapes, hidden parts drawn whole, every layer named and in back-to-front order.
 
-[Website](https://adithya-5369.github.io/unflatten-svg/) · [Architecture](docs/ARCHITECTURE.md) · [Results](docs/RESULTS.md) · [Code](#inference) · [Host it](deploy/README.md) · [Contribute](CONTRIBUTING.md) · [Citation](#citation)
+[Live demo](https://unflatten-svg.vercel.app) · [Website](https://adithya-5369.github.io/unflatten-svg/) · [Architecture](docs/ARCHITECTURE.md) · [Results](docs/RESULTS.md) · [Code](#inference) · [Host it](deploy/README.md) · [Contribute](CONTRIBUTING.md) · [Citation](#citation)
 
 ![Architecture](docs/architecture_final.png)
 
@@ -17,7 +17,7 @@ could have made: real geometric shapes, hidden parts drawn whole, every layer na
   checked as it is added, and a layer that makes the picture worse is undone.
 - **It knows what it is looking at.** A one-colour icon becomes one path (one layer); line art keeps full detail with
   strokes grouped into rings, text and parts; colour artwork gets the full layered treatment.
-- **Small and local.** Runs on a laptop CPU (about 2–5 s per icon). No GPU, no model download for the shapes.
+- **Small and local.** Runs on a laptop CPU, from a few seconds for a simple icon to under a minute for detailed artwork. No GPU, no model download for the shapes.
 
 ## Results
 
@@ -76,8 +76,8 @@ python website/serve.py           # open http://localhost:8000
 # POST /api/vectorize?mode=auto|mono|layered|lineart   (body = image bytes) -> JSON with "svg" and stats
 ```
 
-The static site (examples, architecture, results) is in [`website/`](website/) and is published with GitHub Pages;
-only the upload box needs the local server.
+The site (examples, architecture, results) is in [`website/`](website/). It is published on GitHub Pages and, together
+with the converter, on Vercel at https://unflatten-svg.vercel.app (see [deploy/README.md](deploy/README.md)).
 
 ## Reproducing the benchmarks
 
@@ -121,7 +121,3 @@ python -m src.evaluation.underdraw_protocol run --variants ours_pro,vtracer
 
 Benchmark scenes from SVG-Stack (StarVector); emoji from Twemoji (CC-BY 4.0), FXEmoji (CC-BY 4.0), EmojiOne 2
 (CC-BY 4.0), Fluent Emoji (MIT) and Noto Emoji (Apache 2.0). Baselines: VTracer and Open Vectorizer.
-
----
-
-A product by [Baffl Labs](https://www.linkedin.com/company/bafflinglabs/).
