@@ -21,9 +21,7 @@ RUN useradd -m -u 1000 app
 WORKDIR /app
 
 COPY requirements.txt .
-# headless OpenCV: same API, no GUI libraries needed in the container
-RUN sed 's/^opencv-python\b/opencv-python-headless/' requirements.txt > /tmp/req.txt \
- && pip install -r /tmp/req.txt
+RUN pip install -r requirements.txt
 
 COPY --chown=app src ./src
 COPY --chown=app website ./website

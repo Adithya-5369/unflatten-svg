@@ -3,7 +3,7 @@
 **Images back into the layers they were drawn with.** Upload an icon, emoji, logo or drawing; get an SVG a designer
 could have made: real geometric shapes, hidden parts drawn whole, every layer named and in back-to-front order.
 
-[Website](https://adithya-5369.github.io/progressive-layered-svg/) · [Architecture](docs/ARCHITECTURE.md) · [Results](docs/RESULTS.md) · [Code](#inference) · [Host it](deploy/README.md) · [Citation](#citation)
+[Website](https://adithya-5369.github.io/progressive-layered-svg/) · [Architecture](docs/ARCHITECTURE.md) · [Results](docs/RESULTS.md) · [Code](#inference) · [Host it](deploy/README.md) · [Contribute](CONTRIBUTING.md) · [Citation](#citation)
 
 ![Architecture](docs/architecture_final.png)
 

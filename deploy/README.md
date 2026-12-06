@@ -26,12 +26,36 @@ Open http://localhost:7860. The page and the API come from the same container, s
    Use a Hugging Face access token with write access as the password when git asks.
 3. The Space builds in a few minutes and is served at `https://<user>-<space>.hf.space`.
 
+**Vercel (the whole site, page and converter)**
+
+The repo is set up for Vercel already: `vercel.json` serves `website/` as static files and turns
+`api/health.py` and `api/vectorize.py` into Python functions with the same API as `serve.py`.
+
+1. On https://vercel.com/new import the GitHub repo. Leave the framework as **Other** and the build settings
+   empty; `vercel.json` sets them.
+2. Deploy. Every push to `main` deploys again, and every pull request gets its own preview URL.
+
+   Or from a terminal: `npm i -g vercel`, then `vercel --prod` in the repo folder.
+
+The Vercel Python runtime has no cairo library, which cairosvg needs. `deploy/vercel-build.sh` (the build
+command) installs cairo in the build image and copies it into `lib/cairo/`, and `api/_unflatten.py` loads it
+before the converter starts. The output is the same SVG as a local run.
+
+Limits to know:
+
+- Uploads up to **4.5 MB** (Vercel's own limit; the page says so when an image is bigger).
+- A conversion takes about twice as long as on a laptop (around 25 s for the examples), and the first request
+  after a quiet spell adds about 10 s while the function starts. A conversion may run up to 120 s.
+- The Python dependencies (numpy, scipy, scikit-image, OpenCV) come close to Vercel's 500 MB Python limit, so
+  keep new runtime dependencies out of `requirements.txt` (research ones go in `requirements-research.txt`).
+- The page on Vercel calls its own `/api`, so `config.js` stays empty there.
+
 **Render / Railway / Fly.io / a VPS**: create a web service from this repo using the `Dockerfile`. The container
 listens on `$PORT` (default 7860), so platforms that set `PORT` themselves work as is.
 
 ## 3. Connect the GitHub Pages site
 
-Edit `website/config.js`:
+For GitHub Pages, edit `website/config.js` (not needed on Vercel or Docker, where the page and API share a host):
 
     window.UNFLATTEN_API = "https://<user>-<space>.hf.space";
 

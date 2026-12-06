@@ -1,0 +1,14 @@
+.git
+**/__pycache__
+**/*.pyc
+data
+docs
+configs
+checkpoints
+external
+Dockerfile
+.dockerignore
+requirements-research.txt
+website/_backup*
+website/serve.py
+website/build_cases.py

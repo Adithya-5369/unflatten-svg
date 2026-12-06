@@ -8,3 +8,7 @@ data/raw/*
 checkpoints/
 external/
 .DS_Store
+.vercel/
+
+.vercel
+lib/
