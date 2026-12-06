@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <g id="canvas" data-role="stage"><rect x="0" y="0" width="256" height="256" fill="#462873"/></g>
+  <path d="M260 260 L117.6 260 C114.9 256.2 115.2 261.6 115 258.5 L114.9 255.5 C114.2 253.4 51.7 194.3 44.6 183.4 C45.6 184.1 43.8 183.6 44.5 183.3 C49 180.6 56.6 171.9 60.5 164 L85 188.3 C85 178.5 87 136.8 84.9 130.5 C84.5 129.5 77 123.4 76.5 121 C90.1 118.8 102 83.6 108 65.5 C118.6 75.1 129.9 88.7 141 98.5 C142.2 99.6 144.1 98.6 145.5 99.2 L178.1 131.6 C182 121 187.5 109.7 191.8 99 C195.8 99.5 211.6 98.2 214.5 99.3 C221.6 101.9 249.9 139.3 258.5 140 C261.6 140.2 256.2 139.9 260 142.6 L260 260 Z" fill-rule="evenodd" id="shape_0" data-amodal="background_convex" data-shape="path" fill="#281049"/>
+  <g id="object_2" data-role="object" data-object="object">
+    <path d="M259.8 75.5 L255 75.5 L219.5 39.2 L259.5 39 Z" fill-rule="evenodd" id="shape_5" data-shape="polygon" fill="#281049"/>
+    <path d="M75.5 259.8 L39 259.5 L39.2 219.5 L75.5 255 Z" fill-rule="evenodd" id="shape_6" data-shape="polygon" fill="#281049"/>
+  </g>
+  <g id="object_1" data-role="object" data-object="object">
+    <polygon points="175.5,191 161,191 121.8,99 144.5,99 148.5,102 168.5,144.7 172.7,127.8 178.1,130.8 191.9,99 215,99" id="shape_1" data-shape="polygon" fill="#ffffff"/>
+    <polygon points="109,191 85,191 85,131.3 79.9,121.3 74,121.3 74,99 85,99 85,65 109,65 109,99 120.1,99 126,119 109,119" id="shape_2" data-shape="polygon" fill="#ffffff"/>
+    <rect x="218" y="-4" width="42" height="42" rx="10.5" id="shape_3" data-amodal="mirror_v" data-shape="rounded_rect" fill="#ffffff"/>
+    <rect x="-4" y="218" width="42" height="42" rx="10.5" id="shape_4" data-amodal="mirror_v" data-shape="rounded_rect" fill="#ffffff"/>
+    <ellipse cx="54.5" cy="176.1" rx="12.9" ry="13.3" transform="rotate(90.5 54.5 176.1)" id="shape_9" data-shape="ellipse" fill="#ffffff"/>
+  </g>
+  <g id="object_3" data-role="object" data-object="object">
+    <polygon points="256.5,38 218,38 218,-0.5" id="shape_7" data-shape="polygon" fill="#632f92"/>
+    <polygon points="38,256.5 -0.5,218 38,218" id="shape_8" data-shape="polygon" fill="#632f92"/>
+  </g>
+  <g id="object_5" data-role="object" data-object="object">
+    <path id="shape_11" d="M85.9 120.5 L85.8 189.7 C84.7 179.9 85.2 154.3 85.2 142.5 L85.2 131.5 C85.1 129.9 84 130.1 84 124.5 C84 123.7 83.8 119.3 84.5 119.2 C85.6 118.9 86.1 119.4 85.9 120.5 Z M108.5 189.7 C107.5 185.8 107.4 123.1 108.5 119.4 C109.1 129.5 108.8 176.8 108.7 189.5 L108.5 189.7 Z M107.5 190.7 C100.5 190.8 93.2 191.2 86.3 190.5 C91.4 190 102.6 190 107.7 190.5 L107.5 190.7 Z" fill="#9787ad"/>
+    <path id="shape_12" d="M107.5 65.8 C100.5 65.7 93.1 66.2 86.3 65.5 C91.7 65 102.3 65 107.7 65.5 L107.5 65.8 Z M85.5 98.7 C85 92.9 85 72.2 85.5 66.3 C86.1 73 85.8 90.9 85.7 98.5 L85.5 98.7 Z M108.5 98.7 C108 92.8 108 72.1 108.5 66.3 C110 72 109 91.6 108.8 98.5 L108.5 98.7 Z M84.5 99.7 C81.3 99.8 77.5 100.1 74.4 99.5 C77.3 99 81.9 98.9 84.7 99.5 L84.5 99.7 Z M119.5 99.8 C116.2 99.7 112.4 100.2 109.3 99.5 C112.1 98.9 116.8 99 119.7 99.5 L119.5 99.8 Z" fill="#9787ad"/>
+  </g>
+  <g id="object_4" data-role="object" data-object="object">
+    <polygon points="168.2,152.5 146.3,99.8 177.7,131.2" id="shape_10" data-shape="polygon" fill="#281049"/>
+    <polygon points="85,130.5 73.5,119 85,119" id="shape_13" data-shape="polygon" fill="#281049"/>
+  </g>
+  <g id="object_6" data-role="object" data-object="object">
+    <polygon points="122.2,99.5 145.6,99.5 122.5,100.7" id="shape_16" data-shape="polygon" fill="#9787ad"/>
+    <path id="shape_17" d="M214.5 99.6 C207.8 99.9 197.8 100.1 191.4 99.5 C196.9 99 209.1 99 214.6 99.5 L214.5 99.6 Z" fill="#9787ad"/>
+  </g>
+  <path id="shape_18" d="M174.5 190.7 L161.2 190.5 L173.5 190.1 Z" fill="#9787ad"/>
+</svg>

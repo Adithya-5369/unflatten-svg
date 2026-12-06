@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <g id="canvas" data-role="stage"><rect x="0" y="0" width="256" height="256" fill="#ffffff"/></g>
+  <g id="ring_1" data-role="object" data-object="ring">
+    <path d="M102.5 208.7 C97.7 207.3 92.3 208.5 87.5 206.9 C81.2 204.8 75.6 201.5 69.5 198.9 C62 195.7 41.1 173.2 37.9 165.5 C36.6 162.4 27.3 149 26.1 145.5 C19.8 126.8 11.2 108.9 10 88.5 C6.6 31.2 69.9 -7.2 120.5 0 C164.3 6.3 230.3 47.2 245.1 91.5 C247.7 99.3 250.7 109.2 247.9 117.5 C235.4 155.2 183 188 147.5 199.9 C139.7 202.5 129 203.9 122.5 206.1 C120.3 206.8 103.4 209 102.5 208.7 Z" fill-rule="evenodd" id="shape_0" data-shape="path" fill="#edf4fb"/>
+  </g>
+</svg>

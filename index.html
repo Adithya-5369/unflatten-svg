@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Progressive Layered SVG</title>
+<meta name="description" content="Turn a flat image into an editable, layered SVG: real geometric shapes, covered parts completed, layers grouped and ordered.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Schibsted+Grotesk:wght@400;500;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="top">
+  <a class="mark" href="#">Progressive Layered SVG</a>
+  <nav aria-label="Sections">
+    <a href="#convert">Convert</a>
+    <a href="#gallery">Examples</a>
+    <a href="#method">Architecture</a>
+    <a href="#results">Results</a>
+    <a href="#code">Code</a>
+    <a class="nav-gh" href="https://github.com/Adithya-5369/progressive-layered-svg">GitHub</a>
+  </nav>
+</header>
+
+<main>
+<section class="hero" aria-labelledby="hero-title">
+  <div class="hero-text">
+    <h1 id="hero-title">Images back into the layers they were drawn&nbsp;with</h1>
+    <p class="lede">Upload an icon, emoji, logo or drawing. Get an SVG a designer could have made: real shapes,
+      hidden parts drawn whole, every layer named and in order.</p>
+    <div class="cta">
+      <a class="btn primary" href="#convert">Convert an image</a>
+      <a class="btn" href="#gallery">See examples</a>
+    </div>
+  </div>
+  <figure class="hero-fig">
+    <div class="stage" aria-hidden="true"><div class="stack" id="hero-stack"></div></div>
+    <figcaption>
+      <span id="hero-caption">The image, taken apart.</span>
+      <button class="link" id="hero-toggle" type="button" aria-pressed="false">Flatten</button>
+    </figcaption>
+  </figure>
+</section>
+
+<section class="kinds" aria-label="What it recognises">
+  <div class="kind"><h2>One-colour icons</h2><p>Recognised and written as a single path: one layer, nothing extra.</p></div>
+  <div class="kind"><h2>Emoji and colour icons</h2><p>Split into layers back to front, with covered shapes completed.</p></div>
+  <div class="kind"><h2>Line art and seals</h2><p>Kept at full resolution; strokes grouped into rings, text and parts.</p></div>
+</section>
+
+<section id="convert" class="demo" aria-labelledby="demo-title">
+  <div class="section-head">
+    <h2 id="demo-title">Convert an image</h2>
+    <p>PNG, JPG or WebP up to 10&nbsp;MB. The type is detected for you; pick one yourself if you prefer.</p>
+  </div>
+  <div class="demo-row">
+    <label class="drop" id="drop">
+      <input type="file" id="file" accept="image/png,image/jpeg,image/webp,image/gif,image/bmp">
+      <span class="drop-title">Choose an image or drop it here</span>
+      <span class="drop-sub" id="drop-sub">Transparent PNGs stay transparent</span>
+    </label>
+    <fieldset class="modes" id="modes">
+      <legend>Output</legend>
+      <label><input type="radio" name="mode" value="auto" checked> Auto</label>
+      <label><input type="radio" name="mode" value="mono"> One layer</label>
+      <label><input type="radio" name="mode" value="layered"> Layers</label>
+      <label><input type="radio" name="mode" value="lineart"> Line art</label>
+    </fieldset>
+  </div>
+  <p class="demo-status" id="demo-status" aria-live="polite"></p>
+  <div class="offline" id="offline" hidden>
+    <p>Conversion runs in Python on your machine. From the project folder run
+      <code>venv\Scripts\python website\serve.py</code> and open <a href="http://localhost:8000">localhost:8000</a>.
+      Command line: <code>python -m src.semantic.convert in.png out.svg</code>.</p>
+  </div>
+</section>
+
+<section id="gallery" class="gallery" aria-labelledby="gallery-title">
+  <div class="section-head">
+    <h2 id="gallery-title">Examples</h2>
+    <p>Replay the build, switch on X-ray to see the complete shapes behind the visible ones, or show the anchor points.</p>
+  </div>
+  <div class="workspace">
+    <div class="picker">
+      <div class="filters" role="group" aria-label="Filter examples">
+        <button type="button" data-level="all" aria-pressed="true">All</button>
+        <button type="button" data-level="mono" aria-pressed="false">One colour</button>
+        <button type="button" data-level="emoji" aria-pressed="false">Emoji</button>
+        <button type="button" data-level="bench" aria-pressed="false">Benchmark</button>
+      </div>
+      <ul class="thumbs" id="thumbs" aria-label="Examples"></ul>
+    </div>
+    <div class="board">
+      <div class="toolbar" role="toolbar" aria-label="View">
+        <div class="seg" role="group" aria-label="What to show">
+          <button type="button" data-mode="input" aria-pressed="false">Input</button>
+          <button type="button" data-mode="ours" aria-pressed="true">SVG</button>
+          <button type="button" data-mode="wipe" aria-pressed="false">Side by side</button>
+          <button type="button" data-mode="vtracer" aria-pressed="false">VTracer</button>
+        </div>
+        <div class="tools">
+          <button type="button" id="t-build">Replay build</button>
+          <button type="button" id="t-xray" aria-pressed="false">X-ray</button>
+          <button type="button" id="t-points" aria-pressed="false">Anchor points</button>
+        </div>
+      </div>
+      <div class="artboard" id="artboard">
+        <img id="ab-input" alt="">
+        <div class="svgwrap" id="ab-svg"></div>
+        <div class="wipe-handle" id="wipe-handle" hidden></div>
+        <input type="range" id="wipe" min="0" max="100" value="50" aria-label="Move the divider between input and SVG" hidden>
+      </div>
+      <p class="board-note" id="board-note" aria-live="polite"></p>
+      <dl class="stats" id="stats"></dl>
+      <div class="source-bar">
+        <a id="dl-svg" class="btn small" download="layers.svg" href="#">Download SVG</a>
+        <button type="button" class="btn small" id="copy-svg">Copy SVG</button>
+        <details class="source"><summary id="source-sum">Source</summary><pre><code id="source-code"></code></pre></details>
+      </div>
+    </div>
+    <aside class="layers" aria-labelledby="layers-title">
+      <h3 id="layers-title">Layers</h3>
+      <p class="layers-hint">Top is the front.</p>
+      <ol id="layer-list"></ol>
+    </aside>
+  </div>
+</section>
+
+<section id="method" class="method" aria-labelledby="method-title">
+  <div class="section-head">
+    <h2 id="method-title">Architecture</h2>
+    <p>Training-free shape reasoning around one learned grouping prior. Every layer is rendered and checked before it is kept.</p>
+  </div>
+  <figure class="arch">
+    <a href="assets/architecture.png" target="_blank" rel="noopener"><img src="assets/architecture.png" alt="Pipeline: the image is recognised and split into colour regions, covered shapes are completed, regions are grouped into objects, and a progressive builder emits one layer at a time, renders it and keeps it only if the rendering-aware feedback agrees." loading="lazy" width="1800" height="800"></a>
+    <figcaption>Open the full-size figure. Red stars mark the new components.</figcaption>
+  </figure>
+  <div class="numbers">
+    <div><strong>0.683</strong><span>hidden-shape IoU on 500 held-out designer SVGs (VTracer 0.614)</span></div>
+    <div><strong>203</strong><span>coordinates per image, against 789 for VTracer</span></div>
+    <div><strong>1 path</strong><span>for a one-colour icon, recognised automatically</span></div>
+  </div>
+  <ol class="steps">
+    <li><h3>Recognise</h3><p>One colour, line art or colour artwork; an object on a plain page is cropped so all detail goes to it.</p></li>
+    <li><h3>Order and complete</h3><p>Regions are ordered back to front and each covered shape grows only into the area hidden behind the shapes in front.</p></li>
+    <li><h3>Fit real geometry</h3><p>Circles, rectangles, polygons, exact straight lines and few-node curves, checked to sub-pixel accuracy.</p></li>
+    <li><h3>Build with a check</h3><p>Layers go in back to front; a layer that makes the rendering worse is undone.</p></li>
+  </ol>
+</section>
+
+<section id="results" class="results" aria-labelledby="results-title">
+  <div class="section-head">
+    <h2 id="results-title">Results</h2>
+    <p>500 held-out designer SVGs from SVG-Stack, rendered and converted back, so every hidden shape has a ground truth.</p>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th scope="col">Method</th><th scope="col">Pixel match (SSIM)</th><th scope="col">Hidden-shape IoU</th><th scope="col">Layer order</th><th scope="col">Coordinates</th></tr></thead>
+      <tbody>
+        <tr class="ours"><th scope="row">Ours</th><td>0.9855</td><td>0.683</td><td>0.937</td><td>203</td></tr>
+        <tr><th scope="row">Open Vectorizer</th><td>0.9846</td><td>0.522</td><td>0.808</td><td>638</td></tr>
+        <tr><th scope="row">VTracer</th><td>0.9627</td><td>0.614</td><td>0.937</td><td>789</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="note">Same pixel accuracy as the best flat vectoriser, with hidden shapes recovered and a third of the coordinates.
+    Known gap: touching parts of exactly the same colour become one shape.</p>
+</section>
+
+<section id="code" class="code" aria-labelledby="code-title">
+  <div class="section-head">
+    <h2 id="code-title">Code</h2>
+    <p>Python 3.11+, runs on a CPU. No GPU and no model download needed for the shapes.</p>
+  </div>
+  <div class="tabs" role="tablist" aria-label="Ways to run">
+    <button type="button" role="tab" aria-selected="true" aria-controls="c-install" id="t-install">Install</button>
+    <button type="button" role="tab" aria-selected="false" aria-controls="c-cli" id="t-cli">Command line</button>
+    <button type="button" role="tab" aria-selected="false" aria-controls="c-py" id="t-py">Python</button>
+    <button type="button" role="tab" aria-selected="false" aria-controls="c-web" id="t-web">Local web app</button>
+  </div>
+  <div class="panel" role="tabpanel" id="c-install" aria-labelledby="t-install">
+<pre><code>git clone https://github.com/Adithya-5369/progressive-layered-svg.git
+cd progressive-layered-svg
+python -m venv venv &amp;&amp; venv\Scripts\activate      # macOS / Linux: source venv/bin/activate
+pip install -r requirements.txt</code></pre>
+  </div>
+  <div class="panel" role="tabpanel" id="c-cli" aria-labelledby="t-cli" hidden>
+<pre><code># auto-detects one-colour icon / line art / colour artwork
+python -m src.semantic.convert input.png output.svg
+
+# force a route and keep the stats (kind, layers, shapes, colours, seconds)
+python -m src.semantic.convert logo.png logo.svg --mode mono --json stats.json</code></pre>
+  </div>
+  <div class="panel" role="tabpanel" id="c-py" aria-labelledby="t-py" hidden>
+<pre><code>from src.semantic.convert import convert
+
+result = convert(open("emoji.png", "rb").read(), mode="auto")
+open("emoji.svg", "w").write(result["svg"])
+print(result["kind"], result["layers"], "layers,", result["shapes"], "shapes")</code></pre>
+  </div>
+  <div class="panel" role="tabpanel" id="c-web" aria-labelledby="t-web" hidden>
+<pre><code>python website/serve.py            # then open http://localhost:8000
+# API:  POST /api/vectorize?mode=auto|mono|layered|lineart   (body = image bytes)</code></pre>
+  </div>
+  <p class="note"><a href="https://github.com/Adithya-5369/progressive-layered-svg">Source on GitHub</a>. Benchmarks: <code>python -m src.evaluation.dev_bench</code> and <code>python -m src.evaluation.underdraw_protocol</code>.</p>
+</section>
+
+<section id="cite" class="cite" aria-labelledby="cite-title">
+  <h2 id="cite-title">Cite</h2>
+  <div class="bib">
+    <button type="button" class="btn small" id="copy-bib">Copy BibTeX</button>
+<pre><code id="bib">@misc{progressivelayeredsvg2026,
+  title  = {Progressive Layered SVG Generation with Rendering-Aware
+            Feedback for Editable Vector Graphics},
+  author = {B.Tech Major Project Team, NIT Andhra Pradesh},
+  year   = {2026},
+  url    = {https://github.com/Adithya-5369/progressive-layered-svg}
+}</code></pre>
+  </div>
+  <h3 class="refs-title">References</h3>
+  <ol class="refs">
+    <li>J. A. Rodriguez et al. StarVector: Generating Scalable Vector Graphics Code from Images and Text. CVPR 2025.</li>
+    <li>Chakraborty et al. ShapeAR: Generating Editable Shape Layers via Autoregressive Diffusion. CVPR 2026.</li>
+    <li>Underdraw: amodal completion for icon vectorisation. arXiv 2611.36075, 2026.</li>
+    <li>Baidu ERNIE Multimodal Team. Unlimited SVG Works. 2026.</li>
+    <li>VTracer, visioncortex; Open Vectorizer, vardirhq. Open-source vectorisers used as baselines.</li>
+  </ol>
+</section>
+</main>
+
+<footer class="foot">
+  <div class="foot-row">
+    <p class="foot-brand">A product by <a href="https://www.linkedin.com/company/bafflinglabs/" target="_blank" rel="noopener">Baffl Labs</a></p>
+    <p class="foot-links"><a href="https://github.com/Adithya-5369/progressive-layered-svg">GitHub</a><a href="#code">Code</a><a href="#cite">Cite</a></p>
+  </div>
+  <p class="foot-fine">B.Tech major project, NIT Andhra Pradesh. Example icons: SVG-Stack designers; emoji: Twemoji (CC-BY 4.0).</p>
+</footer>
+
+<script src="cases.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
