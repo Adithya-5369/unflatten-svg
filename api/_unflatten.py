@@ -1,0 +1,82 @@
+"""Shared code for the Vercel functions in api/ (files starting with _ are not routes).
+
+The functions mirror website/serve.py: same endpoints, same JSON, same CORS rules.
+Settings (Vercel project, Environment Variables):
+    ALLOWED_ORIGINS  sites allowed to call the API, comma separated, default "*"
+"""
+import json, os, sys
+from pathlib import Path
+from urllib.parse import parse_qs, urlparse  # noqa: F401  (used by the routes)
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+MODES = ["auto", "mono", "lineart", "layered"]
+# Vercel refuses request bodies over 4.5 MB before they reach the function
+MAX_BYTES = int(4.5 * 1024 * 1024)
+ALLOWED = [o.strip().rstrip("/") for o in os.environ.get("ALLOWED_ORIGINS", "*").split(",") if o.strip()]
+
+
+def cors(h):
+    origin = (h.headers.get("Origin") or "").rstrip("/")
+    if "*" in ALLOWED:
+        h.send_header("Access-Control-Allow-Origin", "*")
+    elif origin and origin in ALLOWED:
+        h.send_header("Access-Control-Allow-Origin", origin)
+        h.send_header("Vary", "Origin")
+
+
+def send_json(h, code, obj):
+    b = json.dumps(obj).encode()
+    h.send_response(code)
+    h.send_header("Content-Type", "application/json")
+    h.send_header("Content-Length", str(len(b)))
+    h.send_header("Cache-Control", "no-store")
+    h.send_header("X-Content-Type-Options", "nosniff")
+    cors(h)
+    h.end_headers()
+    h.wfile.write(b)
+
+
+def preflight(h):
+    h.send_response(204)
+    cors(h)
+    h.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+    h.send_header("Access-Control-Allow-Headers", "Content-Type")
+    h.send_header("Access-Control-Max-Age", "86400")
+    h.send_header("Content-Length", "0")
+    h.end_headers()
+
+
+def _load_cairo():
+    """Load the libcairo copied in by deploy/vercel-build.sh, so cairosvg finds it by name.
+    No-op where cairo is installed normally (Docker, local)."""
+    import ctypes
+    libs = sorted((ROOT / "lib" / "cairo").glob("*.so*"))
+    pending, errors = list(libs), {}
+    while pending:  # dependency order is unknown: retry until nothing new loads
+        left = []
+        for lib in pending:
+            try:
+                ctypes.CDLL(str(lib), mode=ctypes.RTLD_GLOBAL)
+            except OSError as e:
+                errors[lib.name] = str(e)
+                left.append(lib)
+        if len(left) == len(pending):
+            break
+        pending = left
+    if libs:
+        sys.stderr.write(f"cairo: loaded {len(libs) - len(pending)} of {len(libs)} libraries\n")
+        for lib in pending:
+            sys.stderr.write(f"cairo: could not load {lib.name}: {errors.get(lib.name)}\n")
+    elif os.environ.get("VERCEL"):
+        sys.stderr.write(f"cairo: no bundled libraries under {ROOT / 'lib' / 'cairo'}\n")
+
+
+_load_cairo()
+
+
+def vectorize(data: bytes, mode: str = "auto") -> dict:
+    from src.semantic.convert import convert
+    return convert(data, mode if mode in MODES else "auto")

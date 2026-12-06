@@ -1,0 +1,30 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "buildCommand": "bash deploy/vercel-build.sh",
+  "installCommand": "",
+  "outputDirectory": "website",
+  "cleanUrls": false,
+  "functions": {
+    "api/vectorize.py": {
+      "maxDuration": 120,
+      "excludeFiles": "{website/**,data/**,docs/**,configs/**,src/training/**,src/evaluation/**,**/tests/**,**/__pycache__/**}",
+      "includeFiles": "lib/cairo/**"
+    },
+    "api/health.py": {
+      "maxDuration": 10,
+      "excludeFiles": "{website/**,data/**,docs/**,configs/**,deploy/**,src/**}"
+    }
+  },
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        }
+      ]
+    }
+  ]
+}
