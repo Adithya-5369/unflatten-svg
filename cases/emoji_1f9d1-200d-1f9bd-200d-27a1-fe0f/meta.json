@@ -1,0 +1,14 @@
+{
+ "kind": "layered",
+ "detected": "layered",
+ "style": "detailed",
+ "sec": 20.94,
+ "width": 512,
+ "height": 512,
+ "cropped": null,
+ "transparent": true,
+ "layers": 8,
+ "shapes": 45,
+ "colours": 8,
+ "bytes": 12736
+}

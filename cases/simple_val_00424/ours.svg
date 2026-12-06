@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <g id="canvas" data-role="stage"><rect x="0" y="0" width="256" height="256" fill="#ffffff"/></g>
+  <g id="ring_1" data-role="object" data-object="ring">
+    <circle cx="127.5" cy="127.9" r="124.3" id="shape_0" data-shape="circle" fill="#00c8e6"/>
+  </g>
+  <g id="ring_2" data-role="object" data-object="ring">
+    <path d="M148.5 174 L105.8 174 C98.8 138.8 53.2 115.3 91 77.5 C101.4 67.1 116.8 62.1 131.5 63 C141.4 63.6 163.8 72.2 168.1 82.5 C170.3 87.7 174.1 91.2 176.9 99.5 C185.8 126.4 150.1 148.8 148.5 174 Z" fill-rule="evenodd" id="shape_1" data-shape="path" fill="#ffffff"/>
+  </g>
+  <g id="object_1" data-role="object" data-object="object">
+    <polygon points="159.9,217.5 157.7,223.8 100.5,216.9 96.1,213.5 94.7,205.3 103.5,203 152.5,209.1" id="shape_2" data-shape="polygon" fill="#ffffff"/>
+    <path d="M154.5 202.9 L99.5 195.9 C96.1 194.7 94 188.9 95.1 185.5 C96.7 180.8 149.3 187.4 154.5 189.1 C160.2 191.1 161.4 201.5 154.5 202.9 Z" fill-rule="evenodd" id="shape_3" data-shape="path" fill="#ffffff"/>
+    <path d="M107.9 222.5 C119.8 223.3 131.4 224.9 143.1 226.8 L141.9 228.5 C131.9 244.5 115.2 240 107.9 222.5 Z" fill-rule="evenodd" id="shape_4" data-shape="path" fill="#ffffff"/>
+    <rect x="121" y="18" width="12" height="26" id="shape_5" data-shape="rect" fill="#ffffff"/>
+    <rect x="80.8" y="28.1" width="12.2" height="26" rx="3" transform="rotate(-29.7 86.9 41.1)" id="shape_8" data-shape="rounded_rect" fill="#ffffff"/>
+  </g>
+  <g id="repeated_1" data-role="object" data-object="repeated">
+    <rect x="153.7" y="35.7" width="26.1" height="12.3" rx="3.1" transform="rotate(-59.7 166.8 41.9)" id="shape_6" data-shape="rounded_rect" fill="#ffffff"/>
+    <rect x="51.3" y="57.2" width="12.3" height="25.9" rx="3.1" transform="rotate(-59.7 57.4 70.1)" id="shape_7" data-shape="rounded_rect" fill="#ffffff"/>
+    <rect x="182.9" y="65.3" width="26" height="12.2" rx="3.1" transform="rotate(-30.3 195.9 71.4)" id="shape_9" data-shape="rounded_rect" fill="#ffffff"/>
+  </g>
+  <polygon points="127.5,127 126,125.5 126,102.9 119.5,107.7 119,103.5 130.5,95 132,96.5 131.5,126.8" id="shape_10" data-shape="polygon" fill="#00c8e6"/>
+</svg>
