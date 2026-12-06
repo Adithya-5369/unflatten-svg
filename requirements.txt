@@ -1,0 +1,11 @@
+# converter + benchmarks (CPU only)
+numpy>=1.26
+scipy>=1.11
+scikit-image>=0.22
+opencv-python>=4.8
+Pillow>=10.0
+cairosvg>=2.7
+lxml>=4.9
+# optional: CLIP part names for line art (src/semantic/grouping.py ClipNamer)
+# torch>=2.1
+# transformers>=4.36

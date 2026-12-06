@@ -1,0 +1,34 @@
+icons=200 targets=860
+variant                                      hIoU         p-hIoU          hBIoU match  SSIM   elems  sec  err
+ours_pro                           0.251(0.22-0.29) 0.201(0.17-0.23) 0.202(0.17-0.23) 0.658 0.977  13.6 15.2 0
+vtracer                            0.255(0.23-0.29) 0.162(0.14-0.19) 0.185(0.16-0.21) 0.710 0.966  13.0  0.0 0
+openvec                            0.015(0.01-0.02) 0.014(0.01-0.02) 0.014(0.01-0.02) 0.712 0.980  16.3  0.2 0
+ours_pro:synth_free=0              0.226(0.20-0.26) 0.195(0.17-0.23) 0.195(0.17-0.23) 0.660 0.978  13.5 15.0 0
+ours_pro:shape_synth=0             0.236(0.21-0.27) 0.195(0.17-0.23) 0.195(0.17-0.23) 0.663 0.977  13.4  3.9 0
+  twemoji   ours_pro=0.206  vtracer=0.226  openvec=0.020  ours_pro:synth_free=0=0.173  ours_pro:shape_synth=0=0.187
+  fxemoji   ours_pro=0.349  vtracer=0.345  openvec=0.004  ours_pro:synth_free=0=0.321  ours_pro:shape_synth=0=0.340
+  emojione  ours_pro=0.218  vtracer=0.220  openvec=0.014  ours_pro:synth_free=0=0.203  ours_pro:shape_synth=0=0.207
+  fluent    ours_pro=0.404  vtracer=0.353  openvec=0.005  ours_pro:synth_free=0=0.389  ours_pro:shape_synth=0=0.394
+  noto      ours_pro=0.529  vtracer=0.406  openvec=0.016  ours_pro:synth_free=0=0.505  ours_pro:shape_synth=0=0.488
+distinguishable targets only (no same-colour touching layer): 605
+  ours_pro                         hiou=0.315 phiou=0.260 hbiou=0.260 match=0.807
+  vtracer                          hiou=0.313 phiou=0.203 hbiou=0.231 match=0.860
+  openvec                          hiou=0.012 phiou=0.012 hbiou=0.012 match=0.868
+  ours_pro:synth_free=0            hiou=0.280 phiou=0.250 hbiou=0.250 match=0.807
+  ours_pro:shape_synth=0           hiou=0.293 phiou=0.249 hbiou=0.250 match=0.810
+  ours_pro - vtracer: hiou diff=+0.002 CI=(-0.018,+0.023) p(diff<=0)=0.4323
+  ours_pro - openvec: hiou diff=+0.303 CI=(+0.267,+0.343) p(diff<=0)=0.0000
+  ours_pro - ours_pro:synth_free=0: hiou diff=+0.035 CI=(+0.024,+0.048) p(diff<=0)=0.0000
+  ours_pro - ours_pro:shape_synth=0: hiou diff=+0.022 CI=(+0.011,+0.033) p(diff<=0)=0.0000
+ours_pro - vtracer: hiou diff=-0.003 CI=(-0.019,+0.013) p(diff<=0)=0.6786
+ours_pro - vtracer: phiou diff=+0.039 CI=(+0.023,+0.057) p(diff<=0)=0.0000
+ours_pro - vtracer: hbiou diff=+0.016 CI=(+0.002,+0.031) p(diff<=0)=0.0093
+ours_pro - openvec: hiou diff=+0.237 CI=(+0.205,+0.273) p(diff<=0)=0.0000
+ours_pro - openvec: phiou diff=+0.188 CI=(+0.159,+0.221) p(diff<=0)=0.0000
+ours_pro - openvec: hbiou diff=+0.188 CI=(+0.160,+0.220) p(diff<=0)=0.0000
+ours_pro - ours_pro:synth_free=0: hiou diff=+0.026 CI=(+0.018,+0.035) p(diff<=0)=0.0000
+ours_pro - ours_pro:synth_free=0: phiou diff=+0.007 CI=(-0.002,+0.017) p(diff<=0)=0.0713
+ours_pro - ours_pro:synth_free=0: hbiou diff=+0.007 CI=(-0.001,+0.015) p(diff<=0)=0.0531
+ours_pro - ours_pro:shape_synth=0: hiou diff=+0.015 CI=(+0.008,+0.024) p(diff<=0)=0.0000
+ours_pro - ours_pro:shape_synth=0: phiou diff=+0.007 CI=(-0.000,+0.015) p(diff<=0)=0.0363
+ours_pro - ours_pro:shape_synth=0: hbiou diff=+0.006 CI=(+0.000,+0.013) p(diff<=0)=0.0233

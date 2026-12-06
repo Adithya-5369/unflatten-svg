@@ -1,0 +1,253 @@
+"""
+Image -> editable SVG, the product entry point (used by website/serve.py and the command line).
+
+    python -m src.semantic.convert input.png output.svg [--mode auto|mono|lineart|layered] [--json stats.json]
+
+What it does, in order:
+  1. transparency is kept: a transparent page gives an SVG with no background shape;
+  2. an object on a plain page is cropped first (the working resolution goes to the object), and put back afterwards;
+  3. the image type is recognised and routed:
+       mono     one colour on a plain page (glyph icons, silhouettes, logos in one ink) -> ONE path, one layer
+       lineart  one ink, many separate strokes (seals, sketches, engravings)          -> outline groups (rings, text, parts)
+       layered  flat colour artwork: icons, emoji, badges, illustrations              -> DesignerPro layers (amodal, grouped)
+  4. the result reports what was found: kind, layers, shapes, colours, time.
+"""
+from __future__ import annotations
+import io, re, threading, time, warnings
+from typing import Dict, Optional
+
+import numpy as np
+
+TEST_SIDE, LINE_SIDE, WORK_SIDE = 256, 1024, 512
+MONO_MAX_PIECES = 25                       # two-tone with fewer separate pieces: a glyph / silhouette, one layer
+_lock = threading.Lock()
+_gen = None
+
+
+def _generator():
+    global _gen
+    if _gen is None:
+        from .designer_pro import DesignerPro
+        _gen = DesignerPro(halo=True)      # real-world rasters: merge blur / JPEG halo bands along edges
+    return _gen
+
+
+# ------------------------------------------------------------------ input preparation
+def content_box(im, tol=24, max_share=0.6):
+    """an object on a plain page: the padded box around it and the page colour (else None, None)"""
+    import cv2
+    a = np.asarray(im).astype(np.int16)
+    H, W = a.shape[:2]
+    border = np.concatenate([a[0], a[-1], a[:, 0], a[:, -1]])
+    bg = np.median(border, 0)
+    if np.mean(np.abs(border - bg).max(1) < tol) < 0.9:
+        return None, None
+    fg = cv2.morphologyEx((np.abs(a - bg).max(2) > tol).astype(np.uint8), cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
+    ys, xs = np.nonzero(fg)
+    if len(xs) < 20:
+        return None, None
+    x0, x1, y0, y1 = xs.min(), xs.max() + 1, ys.min(), ys.max() + 1
+    pad = int(max(8, 0.06 * max(x1 - x0, y1 - y0)))
+    x0, y0, x1, y1 = max(0, x0 - pad), max(0, y0 - pad), min(W, x1 + pad), min(H, y1 + pad)
+    if (x1 - x0) * (y1 - y0) > max_share * W * H:
+        return None, None
+    return (int(x0), int(y0), int(x1), int(y1)), bg
+
+
+def _resize(im, side, max_up):
+    from PIL import Image
+    s = min(side / max(im.size), max_up)
+    size = (max(8, round(im.width * s)), max(8, round(im.height * s)))
+    return np.array(im.resize(size, Image.BICUBIC if s > 1 else Image.LANCZOS))
+
+
+def prepare_colour(im, jpeg=False):
+    """lossy files: edge-preserving denoise at native size (JPEG ringing); then long side -> WORK_SIDE (small images are
+    enlarged so thin text and small shapes have room)"""
+    import cv2
+    from PIL import Image
+    rgb = np.array(im)
+    if jpeg:
+        rgb = cv2.bilateralFilter(rgb, 7, 30, 5)
+    return _resize(Image.fromarray(rgb), WORK_SIDE, 4.0)
+
+
+# ------------------------------------------------------------------ recognition
+def _two_tone(rgb):
+    """(paper, ink) when the image is one ink on a plain page; the paper is the colour of the image border (a shape
+    that fills most of the canvas is still the ink, not the page)"""
+    from .lineart import detect_lineart
+    t = detect_lineart(rgb, min_components=1)
+    if t is None:
+        return None
+    border = np.concatenate([rgb[0], rgb[-1], rgb[:, 0], rgb[:, -1]]).astype(float)
+    b = np.median(border, 0)
+    paper, ink = t
+    if np.linalg.norm(ink - b) < np.linalg.norm(paper - b):
+        paper, ink = ink, paper
+    return paper, ink
+
+
+def classify(rgb_small) -> Dict:
+    """kind of image + a rough colour count (cheap: runs on a 256 px copy)"""
+    import cv2
+    tones = _two_tone(rgb_small)
+    if tones is not None:
+        from .lineart import _ink_cov
+        ink = _ink_cov(rgb_small, tones[0], tones[1]) > 0.5
+        n = cv2.connectedComponents(ink.astype(np.uint8), connectivity=8)[0] - 1
+        return {"kind": "mono" if n < MONO_MAX_PIECES else "lineart", "colours": 1, "pieces": int(n), "tones": tones}
+    q = (rgb_small // 16).reshape(-1, 3).astype(np.int32)
+    _, cnt = np.unique(q[:, 0] * 256 + q[:, 1] * 16 + q[:, 2], return_counts=True)
+    cnt = np.sort(cnt)[::-1]
+    ncol = int(np.searchsorted(np.cumsum(cnt) / cnt.sum(), 0.97) + 1)
+    return {"kind": "layered", "colours": ncol, "style": "flat" if ncol <= 40 else "detailed"}
+
+
+# ------------------------------------------------------------------ routes
+def _hex(c):
+    return "#%02x%02x%02x" % tuple(int(round(float(v))) for v in c)
+
+
+def mono_svg(rgb, tones) -> str:
+    """one ink on a plain page -> one path (or one primitive when the whole shape is a circle / rectangle / polygon)"""
+    import cv2
+    from .lineart import _ink_cov
+    from .progressive import fitted_path_d
+    H, W = rgb.shape[:2]
+    paper, ink = tones
+    cov = _ink_cov(rgb, paper, ink)
+    mask = cov > 0.5
+    tag = None
+    if cv2.connectedComponents(mask.astype(np.uint8), connectivity=8)[0] == 2:
+        try:
+            from .shape_synth import fit_exact
+            fx = fit_exact(mask, rgb=rgb, vis=mask)
+            if fx and "residual" not in fx:
+                tag = f'{fx["tag"]} id="shape" data-shape="{fx["kind"]}" fill="{_hex(ink)}"/>'
+        except Exception:
+            tag = None
+    if tag is None:
+        d = fitted_path_d(mask, cov, max(0.6, 0.0013 * max(H, W)))
+        tag = f'<path id="shape" data-shape="path" d="{d}" fill-rule="evenodd" fill="{_hex(ink)}"/>'
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}">\n'
+            f'  <g id="background" data-role="stage"><rect x="0" y="0" width="{W}" height="{H}" fill="{_hex(paper)}"/></g>\n'
+            f'  {tag}\n</svg>')
+
+
+# ------------------------------------------------------------------ output post-processing
+def place_on_page(svg, box, bg, W, H):
+    """the cropped object's SVG back on a page of the original size (one group, moved and scaled)"""
+    from lxml import etree
+    ns = "http://www.w3.org/2000/svg"
+    root = etree.fromstring(svg.encode("utf-8"))
+    vb = [float(v) for v in root.get("viewBox").split()]
+    s = (box[2] - box[0]) / vb[2]
+    page = etree.Element(f"{{{ns}}}svg", nsmap={None: ns})
+    page.set("viewBox", f"0 0 {W} {H}"); page.set("width", str(W)); page.set("height", str(H))
+    st = etree.SubElement(page, f"{{{ns}}}g", id="page"); st.set("data-role", "stage")
+    r = etree.SubElement(st, f"{{{ns}}}rect", x="0", y="0", width=str(W), height=str(H)); r.set("fill", _hex(bg))
+    g = etree.SubElement(page, f"{{{ns}}}g", id="artwork_placed")
+    g.set("transform", f"translate({box[0]} {box[1]}) scale({s:.5f})")
+    for ch in list(root):
+        g.append(ch)
+    return etree.tostring(page, encoding="unicode")
+
+
+def drop_page(svg) -> str:
+    """transparent input: remove the background shapes (data-role="stage" groups that are only a rectangle)"""
+    from lxml import etree
+    root = etree.fromstring(svg.encode("utf-8"))
+    for e in list(root.iter()):
+        if isinstance(e.tag, str) and e.get("data-role") == "stage":
+            kids = [k for k in e if isinstance(k.tag, str)]
+            if kids and all(k.tag.endswith("rect") for k in kids):
+                e.getparent().remove(e)
+    return etree.tostring(root, encoding="unicode")
+
+
+def describe(svg) -> Dict:
+    """what the SVG holds: layers (top-level groups / shapes, background excluded), shapes, colours, size"""
+    from lxml import etree
+    root = etree.fromstring(svg.encode("utf-8"))
+    shapes = [e for e in root.iter() if isinstance(e.tag, str) and e.tag.split("}")[-1] in ("path", "circle", "ellipse", "rect", "polygon")]
+    shapes = [e for e in shapes if not any(a.get("data-role") == "stage" for a in e.iterancestors())]
+
+    def layer_nodes(node):
+        out = []
+        for k in node:
+            if not isinstance(k.tag, str) or k.tag.split("}")[-1] in ("defs", "style", "title", "desc") or k.get("data-role") == "stage":
+                continue
+            if k.get("id") in ("artwork_placed", "artwork") and k.tag.endswith("g"):
+                out += layer_nodes(k)
+            else:
+                out.append(k)
+        return out
+    fills = {e.get("fill") for e in shapes if e.get("fill") and not e.get("fill").startswith("url")}
+    return {"layers": len(layer_nodes(root)), "shapes": len(shapes), "colours": len(fills), "bytes": len(svg.encode())}
+
+
+# ------------------------------------------------------------------ entry point
+def convert(data: bytes, mode: str = "auto") -> Dict:
+    from PIL import Image
+    from .lineart import LineArtLayering, detect_lineart
+    im = Image.open(io.BytesIO(data))
+    jpeg = (im.format or "").upper() in ("JPEG", "JPG", "WEBP")
+    rgba = im.convert("RGBA")
+    a = np.asarray(rgba)[..., 3]
+    transparent = bool((np.concatenate([a[0], a[-1], a[:, 0], a[:, -1]]) < 16).mean() > 0.9)
+    im = Image.alpha_composite(Image.new("RGBA", im.size, "white"), rgba).convert("RGB")
+    W0, H0 = im.size
+    box, bg = content_box(im)
+    if box is not None:
+        im = im.crop(box)
+    small = _resize(im, TEST_SIDE, 1.0)
+    with _lock, warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        t0 = time.time()
+        info = classify(small)
+        kind = info["kind"] if mode == "auto" else mode
+        if kind in ("mono", "lineart") and "tones" not in info:          # forced, but the image is not two-tone
+            kind = "layered"
+        if kind == "mono":
+            rgb = _resize(im, LINE_SIDE, 3.0)
+            svg = mono_svg(rgb, _two_tone(rgb) or info["tones"])
+        elif kind == "lineart":
+            rgb = _resize(im, LINE_SIDE, 3.0)
+            svg = LineArtLayering(namer=_generator().namer).generate(rgb, _two_tone(rgb) or info["tones"])["svg"]
+        else:
+            rgb = prepare_colour(im, jpeg)
+            svg = _generator().generate(rgb)["svg"]
+        if box is not None:
+            svg = place_on_page(svg, box, bg, W0, H0)
+        else:                                          # display size = the input's size (coordinates may be finer)
+            svg = re.sub(r'(<svg [^>]*?)\swidth="[^"]*"\s+height="[^"]*"', lambda m: f'{m.group(1)} width="{W0}" height="{H0}"', svg, count=1)
+        if transparent:
+            svg = drop_page(svg)
+        svg = re.sub(r"<svg\b", f'<svg data-generator="progressive-layered-svg" data-kind="{kind}"', svg, count=1)
+        sec = time.time() - t0
+    out = {"svg": svg, "kind": kind, "detected": info["kind"], "style": info.get("style"), "sec": round(sec, 2),
+           "width": W0, "height": H0,
+           "cropped": list(box) if box else None, "transparent": transparent}
+    out.update(describe(svg))
+    return out
+
+
+def main():
+    import argparse, json
+    ap = argparse.ArgumentParser(description="Convert an image to an editable, layered SVG.")
+    ap.add_argument("input"); ap.add_argument("output")
+    ap.add_argument("--mode", default="auto", choices=["auto", "mono", "lineart", "layered"])
+    ap.add_argument("--json", help="also write the stats (kind, layers, shapes, colours, seconds) to this file")
+    a = ap.parse_args()
+    r = convert(open(a.input, "rb").read(), a.mode)
+    open(a.output, "w", encoding="utf-8").write(r.pop("svg"))
+    print(json.dumps(r))
+    if a.json:
+        json.dump(r, open(a.json, "w"), indent=1)
+
+
+if __name__ == "__main__":
+    import os, sys
+    sys.path.insert(0, os.getcwd())
+    main()

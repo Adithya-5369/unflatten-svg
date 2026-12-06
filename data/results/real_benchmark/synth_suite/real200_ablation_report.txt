@@ -1,0 +1,68 @@
+split=all n=200  (679s)
+ours_pro                                 recon_ssim=0.981 recon_l1=0.005 full_iou_all=0.660 full_iou_occluded=0.716 full_iou_occluded_rm=0.736 recovered_at_0_9=0.412 fragmentation=2.452 z_acc=0.946 n_coords=298.440 sec=6.51 err=0
+                                         group P=0.259 R=0.437 F1=0.325  elements=10.5 coords=298 bytes=2869
+openvec                                  recon_ssim=0.971 recon_l1=0.005 full_iou_all=0.655 full_iou_occluded=0.533 full_iou_occluded_rm=0.557 recovered_at_0_9=0.365 fragmentation=6.783 z_acc=0.781 n_coords=1026.455 sec=0.19 err=0
+                                         group P=0.335 R=0.681 F1=0.449  elements=27.1 coords=1026 bytes=8648
+vtracer                                  recon_ssim=0.960 recon_l1=0.012 full_iou_all=0.636 full_iou_occluded=0.607 full_iou_occluded_rm=0.637 recovered_at_0_9=0.326 fragmentation=2.471 z_acc=0.951 n_coords=1006.190 sec=0.02 err=0
+                                         group P=0.000 R=0.000 F1=0.000  elements=10.0 coords=1006 bytes=5145
+ours_pro:synth_free=0                    recon_ssim=0.981 recon_l1=0.005 full_iou_all=0.660 full_iou_occluded=0.715 full_iou_occluded_rm=0.733 recovered_at_0_9=0.419 fragmentation=2.439 z_acc=0.947 n_coords=313.165 sec=6.63 err=0
+                                         group P=0.278 R=0.439 F1=0.340  elements=10.4 coords=313 bytes=2953
+ours_pro:exact_fit=0                     recon_ssim=0.981 recon_l1=0.005 full_iou_all=0.661 full_iou_occluded=0.721 full_iou_occluded_rm=0.737 recovered_at_0_9=0.416 fragmentation=2.449 z_acc=0.946 n_coords=381.750 sec=3.45 err=0
+                                         group P=0.264 R=0.437 F1=0.329  elements=10.4 coords=382 bytes=3281
+ours_pro:shape_synth=0                   recon_ssim=0.975 recon_l1=0.006 full_iou_all=0.663 full_iou_occluded=0.725 full_iou_occluded_rm=0.736 recovered_at_0_9=0.425 fragmentation=2.428 z_acc=0.947 n_coords=834.630 sec=1.84 err=0
+                                         group P=0.258 R=0.436 F1=0.324  elements=10.4 coords=835 bytes=5653
+
+openvec vs ours_pro
+  recon_ssim         diff=-0.0098 CI=(-0.0182,-0.0028) p=0.21 W/T/L=120/1/79
+  recon_l1           diff=-0.0001 CI=(-0.0012,+0.0010) p=6.2e-08 W/T/L=54/1/145
+  full_iou_all       diff=-0.0047 CI=(-0.0276,+0.0187) p=0.72 W/T/L=98/1/101
+  full_iou_occluded  diff=-0.1827 CI=(-0.2154,-0.1518) p=1.6e-23 W/T/L=33/8/159
+  full_iou_occluded_rm diff=-0.1791 CI=(-0.2112,-0.1500) p=3.7e-24 W/T/L=32/6/162
+  recovered_at_0_9   diff=-0.0468 CI=(-0.0870,-0.0059) p=0.022 W/T/L=53/74/73
+  fragmentation      diff=+4.3311 CI=(+1.9311,+7.3289) p=1.9e-12 W/T/L=108/64/28
+  z_acc              diff=-0.1659 CI=(-0.2316,-0.1026) p=2.3e-06 W/T/L=8/76/39
+  n_coords           diff=+728.0150 CI=(+474.5423,+1062.7742) p=5.1e-30 W/T/L=184/2/14
+
+vtracer vs ours_pro
+  recon_ssim         diff=-0.0212 CI=(-0.0245,-0.0180) p=3.9e-29 W/T/L=21/2/177
+  recon_l1           diff=+0.0068 CI=(+0.0058,+0.0079) p=2.5e-31 W/T/L=188/2/10
+  full_iou_all       diff=-0.0239 CI=(-0.0448,-0.0031) p=0.0007 W/T/L=72/3/125
+  full_iou_occluded  diff=-0.1085 CI=(-0.1366,-0.0804) p=3.7e-12 W/T/L=49/38/113
+  full_iou_occluded_rm diff=-0.0986 CI=(-0.1237,-0.0738) p=1.2e-11 W/T/L=50/37/113
+  recovered_at_0_9   diff=-0.0863 CI=(-0.1212,-0.0500) p=4.7e-06 W/T/L=32/93/75
+  fragmentation      diff=+0.0187 CI=(-0.1663,+0.1797) p=0.085 W/T/L=77/67/56
+  z_acc              diff=+0.0119 CI=(-0.0069,+0.0295) p=0.057 W/T/L=11/121/4
+  n_coords           diff=+707.7500 CI=(+617.2846,+805.0355) p=4.2e-33 W/T/L=195/0/5
+
+ours_pro:synth_free=0 vs ours_pro
+  recon_ssim         diff=-0.0000 CI=(-0.0003,+0.0002) p=0.72 W/T/L=46/118/36
+  recon_l1           diff=-0.0000 CI=(-0.0001,+0.0000) p=0.083 W/T/L=32/118/50
+  full_iou_all       diff=-0.0000 CI=(-0.0024,+0.0026) p=0.97 W/T/L=43/121/36
+  full_iou_occluded  diff=-0.0011 CI=(-0.0047,+0.0038) p=0.061 W/T/L=24/146/30
+  full_iou_occluded_rm diff=-0.0027 CI=(-0.0049,-0.0007) p=0.054 W/T/L=23/146/31
+  recovered_at_0_9   diff=+0.0072 CI=(-0.0010,+0.0163) p=0.14 W/T/L=12/182/6
+  fragmentation      diff=-0.0131 CI=(-0.0421,+0.0043) p=0.16 W/T/L=2/192/6
+  z_acc              diff=+0.0010 CI=(-0.0014,+0.0043) p=0.47 W/T/L=2/146/2
+  n_coords           diff=+14.7250 CI=(-2.6660,+33.5415) p=0.066 W/T/L=45/121/34
+
+ours_pro:exact_fit=0 vs ours_pro
+  recon_ssim         diff=-0.0003 CI=(-0.0005,+0.0000) p=0.007 W/T/L=32/112/56
+  recon_l1           diff=+0.0001 CI=(+0.0000,+0.0001) p=0.00048 W/T/L=55/112/33
+  full_iou_all       diff=+0.0015 CI=(-0.0008,+0.0047) p=0.28 W/T/L=34/131/35
+  full_iou_occluded  diff=+0.0055 CI=(-0.0001,+0.0162) p=0.68 W/T/L=14/175/11
+  full_iou_occluded_rm diff=+0.0007 CI=(-0.0002,+0.0021) p=0.88 W/T/L=13/175/12
+  recovered_at_0_9   diff=+0.0035 CI=(+0.0000,+0.0083) p=0.11 W/T/L=3/197/0
+  fragmentation      diff=-0.0027 CI=(-0.0070,+0.0000) p=0.18 W/T/L=0/198/2
+  z_acc              diff=+0.0000 CI=(+0.0000,+0.0000) p=1 W/T/L=0/150/0
+  n_coords           diff=+83.3100 CI=(+64.0842,+103.6106) p=1.5e-14 W/T/L=83/112/5
+
+ours_pro:shape_synth=0 vs ours_pro
+  recon_ssim         diff=-0.0061 CI=(-0.0079,-0.0045) p=4.7e-16 W/T/L=42/0/158
+  recon_l1           diff=+0.0014 CI=(+0.0010,+0.0019) p=2e-17 W/T/L=157/0/43
+  full_iou_all       diff=+0.0031 CI=(-0.0036,+0.0105) p=0.012 W/T/L=79/0/121
+  full_iou_occluded  diff=+0.0090 CI=(-0.0029,+0.0246) p=0.00075 W/T/L=48/46/106
+  full_iou_occluded_rm diff=+0.0002 CI=(-0.0049,+0.0080) p=0.0001 W/T/L=46/45/109
+  recovered_at_0_9   diff=+0.0131 CI=(+0.0018,+0.0255) p=0.043 W/T/L=19/172/9
+  fragmentation      diff=-0.0240 CI=(-0.0577,+0.0007) p=0.047 W/T/L=6/176/18
+  z_acc              diff=+0.0011 CI=(+0.0000,+0.0034) p=0.32 W/T/L=1/148/0
+  n_coords           diff=+536.1900 CI=(+483.9744,+593.7214) p=2.1e-34 W/T/L=197/0/3
