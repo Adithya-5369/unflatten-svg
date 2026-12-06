@@ -1,4 +1,4 @@
-/* Progressive Layered SVG: project page logic (no dependencies). */
+/* Layered SVG: product page logic (no dependencies). */
 (() => {
   "use strict";
   const $ = (s, r = document) => r.querySelector(s);
@@ -6,10 +6,12 @@
   const CASES = (window.CASES || []).map(c => ({ ...c, input: `cases/${c.id}/input.png` }));
   const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const SVGNS = "http://www.w3.org/2000/svg";
-  const KIND = { circle: "circle", ellipse: "ellipse", rect: "rectangle", rounded_rect: "rounded rectangle",
-    polygon: "polygon", path: "curve", patch: "gradient patch" };
+  const KIND = { circle: "circle", ellipse: "ellipse", rect: "rectangle", rounded_rect: "rounded rectangle", polygon: "polygon", path: "curve", patch: "patch" };
+  const KINDNAME = { mono: "One-colour icon", lineart: "Line art", layered: "Colour art" };
+  const LEVELNAME = { emoji: "Emoji", mono: "One colour", icon: "Icon", upload: "Your image" };
+  const wait = ms => new Promise(r => setTimeout(r, ms));
 
-  // ---------- helpers ----------
+  // ---------- svg helpers ----------
   let uid = 0;
   function prefixIds(text, p) {                     // several inline SVGs share one document: keep their ids apart
     return text.replace(/\bid="([^"]+)"/g, (m, a) => `id="${p}${a}"`)
@@ -17,13 +19,13 @@
       .replace(/href="#([^"]+)"/g, (m, a) => `href="#${p}${a}"`);
   }
   function parseSVG(text, prefix) {
-    const doc = new DOMParser().parseFromString(prefixIds(text, prefix || `s${uid++}-`), "image/svg+xml");
-    const el = doc.documentElement;
+    const el = new DOMParser().parseFromString(prefixIds(text, prefix || `s${uid++}-`), "image/svg+xml").documentElement;
     if (el.nodeName !== "svg") throw new Error("Not an SVG");
     el.removeAttribute("width"); el.removeAttribute("height");
     el.setAttribute("preserveAspectRatio", "xMidYMid meet");
     return document.importNode(el, true);
   }
+  const isBg = el => el.getAttribute("data-role") === "stage" && [...el.children].every(k => k.nodeName === "rect");
   const drawables = svg => {                        // layers: top-level shapes/groups; placement wrappers are opened
     const out = [], walk = node => [...node.children].forEach(n => {
       if (["defs", "style", "title", "metadata", "desc"].includes(n.nodeName) || n.classList.contains("pts")) return;
@@ -31,17 +33,16 @@
     });
     walk(svg); return out;
   };
-  const KINDNAME = { mono: "One-colour icon", lineart: "Line art", layered: "Colour artwork" };
-  const shapesIn = el => el.matches("path,polygon,polyline,circle,ellipse,rect,line") ? [el] : $$("path,polygon,polyline,circle,ellipse,rect,line", el);
+  const shapesIn = el => el.matches("path,polygon,polyline,circle,ellipse,rect") ? [el] : $$("path,polygon,polyline,circle,ellipse,rect", el);
   function fillOf(el, svg) {
     const s = shapesIn(el)[0]; if (!s) return "transparent";
-    let f = s.getAttribute("fill") || getComputedStyle(s).fill || "#000";
+    let f = s.getAttribute("fill") || "#000";
     const m = /url\(#([^)]+)\)/.exec(f);
     if (m) { const stop = svg.querySelector(`[id="${m[1]}"] stop`); f = stop ? stop.getAttribute("stop-color") : "#999"; }
     return f;
   }
   function describe(el) {
-    if (el.getAttribute("data-role") === "stage" && [...el.children].every(k => k.nodeName === "rect")) return { name: "Background", kind: "canvas" };
+    if (isBg(el)) return { name: "Background", kind: "page" };
     const kinds = shapesIn(el).map(s => s.getAttribute("data-shape") || s.nodeName);
     const count = {}; kinds.forEach(k => count[k] = (count[k] || 0) + 1);
     const kind = Object.entries(count).map(([k, n]) => n > 1 ? `${n} ${KIND[k] || k}s` : (KIND[k] || k)).join(", ");
@@ -49,124 +50,6 @@
     const name = obj ? obj.replace(/_/g, " ").replace(/^./, c => c.toUpperCase()) : (kinds.length === 1 ? (KIND[kinds[0]] || kinds[0]).replace(/^./, c => c.toUpperCase()) : "Group");
     return { name, kind };
   }
-  const fmt = (x, d = 3) => x == null ? "n/a" : Number(x).toFixed(d);
-
-  // ---------- hero: the image taken apart ----------
-  function hero() {
-    const c = CASES.find(x => x.id === "medium_occ_0000") || CASES[0]; if (!c) return;
-    const stack = $("#hero-stack"), base = parseSVG(c.ours_svg, "hero-");
-    const n = drawables(base).length;
-    drawables(base).forEach((_, i) => {
-      const s = parseSVG(c.ours_svg, `h${i}-`), kids = drawables(s);
-      kids.forEach((k, j) => { if (j !== i) k.remove(); });
-      const sheet = document.createElement("div"); sheet.className = "sheet"; sheet.style.setProperty("--i", i);
-      sheet.appendChild(s); stack.appendChild(sheet);
-    });
-    stack.style.setProperty("--gap", `${Math.max(14, Math.min(46, 230 / n))}px`);
-    $("#hero-caption").textContent = `${c.title}, taken apart into ${n} layers. Covered shapes are complete on their own sheet.`;
-    const btn = $("#hero-toggle");
-    const set = on => { stack.classList.toggle("exploded", on); btn.textContent = on ? "Flatten" : "Take apart"; btn.setAttribute("aria-pressed", String(!on)); };
-    btn.addEventListener("click", () => set(!stack.classList.contains("exploded")));
-    if (reduceMotion) set(true); else { set(false); setTimeout(() => set(true), 700); }
-  }
-
-  // ---------- workspace ----------
-  const ab = $("#artboard"), wrap = $("#ab-svg"), img = $("#ab-input");
-  const st = { c: null, mode: "ours", xray: false, points: false, svg: null, timer: [] };
-
-  function thumbs(level = "all") {
-    const ul = $("#thumbs"); ul.innerHTML = "";
-    const inLevel = c => level === "all" || c.level === level || (level === "bench" && ["simple", "medium", "high"].includes(c.level));
-    CASES.filter(inLevel).forEach(c => {
-      const li = document.createElement("li"), b = document.createElement("button");
-      b.type = "button"; b.dataset.id = c.id;
-      b.innerHTML = `<img src="${c.input}" alt="" loading="lazy" width="44" height="44"><span>${c.title}<span class="lvl">${{ simple: "Benchmark, simple", medium: "Benchmark, medium", high: "Benchmark, complex", upload: "Your image", mono: "One colour", emoji: "Emoji" }[c.level]}</span></span>`;
-      if (st.c && st.c.id === c.id) b.setAttribute("aria-current", "true");
-      b.addEventListener("click", () => select(c.id));
-      li.appendChild(b); ul.appendChild(li);
-    });
-  }
-
-  function select(id) {
-    const c = CASES.find(x => x.id === id); if (!c) return;
-    st.c = c;
-    $$("#thumbs button").forEach(b => b.dataset.id === id ? b.setAttribute("aria-current", "true") : b.removeAttribute("aria-current"));
-    img.src = c.input; img.alt = `Input image: ${c.title}`;
-    $('[data-mode="vtracer"]').disabled = !c.vtracer_svg;
-    if (st.mode === "vtracer" && !c.vtracer_svg) st.mode = "ours";
-    render(); stats();
-  }
-
-  function currentText() { return st.mode === "vtracer" ? st.c.vtracer_svg : st.c.ours_svg; }
-
-  function render() {
-    stopBuild();
-    const text = currentText();
-    wrap.innerHTML = "";
-    st.svg = parseSVG(text);
-    wrap.appendChild(st.svg);
-    wrap.classList.toggle("flat", st.mode === "vtracer");
-    wrap.classList.toggle("xray", st.xray);
-    ab.dataset.mode = st.mode;
-    $("#wipe").hidden = $("#wipe-handle").hidden = st.mode !== "wipe";
-    $$(".seg button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.mode === st.mode)));
-    const nShapes = $$("path,polygon,circle,ellipse,rect", st.svg).length;
-    if (st.points) drawPoints();
-    layers();
-    $("#board-note").textContent = st.mode === "input" ? "The input image."
-      : `${st.mode === "vtracer" ? "VTracer" : "Our"} SVG: ${nShapes} shapes, ${(new Blob([text]).size / 1024).toFixed(1)} kB.` + (st.points ? ` ${st.nPts} anchor points.` : "");
-    $("#source-sum").textContent = `SVG source (${st.mode === "vtracer" ? "VTracer" : "ours"}, ${(new Blob([text]).size / 1024).toFixed(1)} kB)`;
-    $("#source-code").textContent = text;
-    const dl = $("#dl-svg"); if (dl.href.startsWith("blob:")) URL.revokeObjectURL(dl.href);
-    dl.href = URL.createObjectURL(new Blob([text], { type: "image/svg+xml" }));
-    dl.download = `${st.c.id}_${st.mode === "vtracer" ? "vtracer" : "layers"}.svg`;
-  }
-
-  function stats() {
-    const c = st.c, dl = $("#stats");
-    if (!c.ours || c.ours.ssim == null) {                 // uploads and emoji: what the converter found
-      const m = c.meta || {};
-      const rows = [["Detected", KINDNAME[m.kind] || "?"], ["Layers", m.layers], ["Shapes", m.shapes], ["Colours", m.colours],
-        ["Time", m.sec != null ? `${m.sec} s` : null]].filter(r => r[1] != null);
-      dl.innerHTML = rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd><dd></dd>`).join("");
-      dl.style.gridTemplateColumns = "auto 1fr 0"; return;
-    }
-    dl.style.gridTemplateColumns = "";
-    const row = (label, a, b, higher = true, d = 3) => {
-      const win = a != null && b != null && (higher ? a > b : a < b);
-      return `<dt>${label}</dt><dd class="${win ? "win" : ""}">${typeof a === "number" && d ? fmt(a, d) : a ?? "n/a"}</dd><dd>${typeof b === "number" && d ? fmt(b, d) : b ?? "n/a"}</dd>`;
-    };
-    dl.innerHTML = `<dt class="head"></dt><dd class="head">Ours</dd><dd class="head">VTracer</dd>`
-      + row("Pixel match (SSIM)", c.ours.ssim, c.vtracer.ssim)
-      + row("Hidden-shape IoU", c.ours.hidden_iou, c.vtracer.hidden_iou)
-      + row("Coordinates in the file", c.ours.coords, c.vtracer.coords, false, 0);
-  }
-
-  function layers() {
-    const ol = $("#layer-list"); ol.innerHTML = "";
-    if (st.mode === "input") { ol.innerHTML = `<li><span></span><span></span><span class="lname">Switch to an SVG view to see its layers.</span></li>`; return; }
-    const els = drawables(st.svg), seen = {}, total = {};
-    els.forEach(el => { const n = describe(el).name; total[n] = (total[n] || 0) + 1; });
-    els.slice().reverse().forEach(el => {
-      const d = describe(el), li = document.createElement("li");
-      if (total[d.name] > 1) { seen[d.name] = (seen[d.name] || 0) + 1; d.name = `${d.name} ${total[d.name] - seen[d.name] + 1}`; }
-      li.innerHTML = `<button type="button" class="eye" aria-pressed="true" aria-label="Hide ${d.name}"><svg viewBox="0 0 16 16"><path d="M1 8s2.5-5 7-5 7 5 7 5-2.5 5-7 5-7-5-7-5z"/><circle cx="8" cy="8" r="2"/></svg></button>
-        <span class="swatch" style="background:${fillOf(el, st.svg)}"></span><span class="lname">${d.name}<span class="lkind">${d.kind}</span></span>`;
-      const eye = $(".eye", li);
-      eye.addEventListener("click", () => {
-        const on = eye.getAttribute("aria-pressed") !== "true";
-        eye.setAttribute("aria-pressed", String(on)); eye.setAttribute("aria-label", `${on ? "Hide" : "Show"} ${d.name}`);
-        el.style.display = on ? "" : "none"; li.classList.toggle("off", !on);
-        eye.innerHTML = on ? `<svg viewBox="0 0 16 16"><path d="M1 8s2.5-5 7-5 7 5 7 5-2.5 5-7 5-7-5-7-5z"/><circle cx="8" cy="8" r="2"/></svg>`
-          : `<svg viewBox="0 0 16 16"><path d="M2 2l12 12M1 8s2.5-5 7-5c1.4 0 2.6.5 3.6 1.1M15 8s-2.5 5-7 5c-1.4 0-2.6-.5-3.6-1.1"/></svg>`;
-      });
-      li.addEventListener("mouseenter", () => el.classList.add("hl"));
-      li.addEventListener("mouseleave", () => el.classList.remove("hl"));
-      ol.appendChild(li);
-    });
-  }
-
-  // ---------- anchor points: show that shapes are parameters, not pixels ----------
   function pathAnchors(d) {
     const out = [], tok = d.match(/[a-zA-Z]|-?\d*\.?\d+(?:e[-+]?\d+)?/g) || [];
     let i = 0, cmd = "", x = 0, y = 0, sx = 0, sy = 0;
@@ -201,18 +84,160 @@
     }
     return [];
   }
+  const mk = (tag, attrs) => { const e = document.createElementNS(SVGNS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); return e; };
+  function stats(svg) {
+    const els = drawables(svg).filter(e => !isBg(e));
+    const sh = els.flatMap(shapesIn);
+    return { layers: els.length, shapes: sh.length, colours: new Set(sh.map(s => s.getAttribute("fill")).filter(f => f && !f.startsWith("url"))).size };
+  }
+
+  // ---------- hero: raster -> trace -> fill -> layers ----------
+  async function hero() {
+    const ids = ["emoji_1f600", "emoji_1f3ae", "emoji_1f3c4-1f3fd", "mono_1f6b2", "emoji_1f6a3-200d-2642-fe0f"];
+    const seq = ids.map(id => CASES.find(c => c.id === id)).filter(Boolean);
+    if (!seq.length) return;
+    const stack = $("#stack"), pix = $("#pix"), anchors = $("#anchors"), phase = $$("#phase li");
+    const setPhase = p => phase.forEach(li => li.classList.toggle("on", +li.dataset.p === p));
+    const loadImg = src => new Promise(res => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = src; });
+
+    async function show(c, still) {
+      stack.innerHTML = ""; anchors.innerHTML = ""; stack.classList.remove("exploded"); stack.style.opacity = 1;
+      const base = parseSVG(c.ours_svg, "hb-");
+      const vb = base.getAttribute("viewBox"); anchors.setAttribute("viewBox", vb); anchors.setAttribute("preserveAspectRatio", "xMidYMid meet");
+      const n = drawables(base).length;
+      drawables(base).forEach((_, i) => {
+        const s = parseSVG(c.ours_svg, `h${uid++}-`), kids = drawables(s);
+        kids.forEach((k, j) => { if (j !== i) k.remove(); });
+        const sheet = document.createElement("div"); sheet.className = "sheet"; sheet.style.setProperty("--i", i); sheet.appendChild(s); stack.appendChild(sheet);
+      });
+      stack.style.setProperty("--gap", `${Math.max(12, Math.min(34, 210 / n))}px`);
+      const shapes = $$(".sheet path, .sheet circle, .sheet ellipse, .sheet rect, .sheet polygon", stack).filter(s => !s.closest('[data-role="stage"]'));
+      const im = await loadImg(c.input);
+      const ctx = pix.getContext("2d"); ctx.clearRect(0, 0, 24, 24); if (im) ctx.drawImage(im, 0, 0, 24, 24);
+      if (still) { ctx.clearRect(0, 0, 24, 24); pix.style.opacity = 0; stack.classList.add("exploded"); setPhase(3); return; }
+      // 0 raster
+      setPhase(0); pix.style.opacity = 1; stack.style.visibility = "hidden";
+      await wait(1100);
+      // 1 trace: outlines draw themselves, anchor points pop in
+      setPhase(1); stack.style.visibility = "visible";
+      shapes.forEach(s => { s.style.transition = "none"; s.classList.add("trace"); });
+      shapes.forEach((s, k) => {
+        let len = 0; try { len = s.getTotalLength(); } catch (e) { len = 0; }
+        if (len) s.animate([{ strokeDasharray: len, strokeDashoffset: len }, { strokeDasharray: len, strokeDashoffset: 0 }],
+          { duration: 1100, delay: Math.min(k * 45, 700), easing: "cubic-bezier(.5,0,.2,1)", fill: "both" });
+      });
+      const W = parseFloat(vb.split(/\s+/)[2]) || 512, r = W / 150;
+      const pts = shapes.flatMap(s => anchorsOf(s).filter(p => !p.handle).map(p => ({ ...p, tf: s.getAttribute("transform") })));
+      const step = Math.max(1, Math.ceil(pts.length / 160));
+      pts.filter((_, k) => k % step === 0).forEach((p, k) => {
+        if (!isFinite(p.x) || !isFinite(p.y)) return;
+        const g = mk("g", p.tf ? { transform: p.tf } : {});
+        const rc = mk("rect", { x: p.x - r, y: p.y - r, width: 2 * r, height: 2 * r, class: "pop" });
+        rc.style.animationDelay = `${300 + Math.min(k * 9, 1000)}ms`; g.appendChild(rc); anchors.appendChild(g);
+      });
+      pix.style.opacity = .35;
+      await wait(2000);
+      // 2 fill
+      setPhase(2);
+      shapes.forEach(s => { s.style.transition = "fill-opacity .7s ease, stroke-width .7s ease"; s.classList.remove("trace"); s.getAnimations().forEach(a => a.cancel()); });
+      anchors.style.transition = "opacity .5s"; anchors.style.opacity = 0; pix.style.opacity = 0;
+      await wait(1000);
+      // 3 layers fan out, then settle
+      setPhase(3); anchors.innerHTML = ""; anchors.style.opacity = 1;
+      stack.classList.add("exploded");
+      await wait(2800);
+      stack.classList.remove("exploded");
+      await wait(1300);
+      stack.style.transition = "transform 1.2s cubic-bezier(.2,.8,.2,1), opacity .5s"; stack.style.opacity = 0;
+      await wait(500); stack.style.transition = "";
+    }
+    if (reduceMotion) { await show(seq[2] || seq[0], true); return; }
+    for (let k = 0; ; k = (k + 1) % seq.length) {
+      if (document.hidden) { await wait(800); k--; continue; }
+      await show(seq[k], false);
+    }
+  }
+
+  // ---------- examples viewer ----------
+  const ab = $("#artboard"), wrap = $("#ab-svg"), img = $("#ab-input");
+  const st = { c: null, mode: "ours", xray: false, points: false, svg: null, timer: [] };
+
+  function thumbs(level = "all") {
+    const ul = $("#thumbs"); ul.innerHTML = "";
+    CASES.filter(c => level === "all" || c.level === level).forEach(c => {
+      const li = document.createElement("li"), b = document.createElement("button");
+      b.type = "button"; b.dataset.id = c.id; b.title = `${c.title} (${LEVELNAME[c.level] || ""})`;
+      b.setAttribute("aria-label", `${c.title}, ${LEVELNAME[c.level] || ""}`);
+      b.innerHTML = `<img src="${c.input}" alt="" loading="lazy" width="58" height="58">`;
+      if (st.c && st.c.id === c.id) b.setAttribute("aria-current", "true");
+      b.addEventListener("click", () => select(c.id));
+      li.appendChild(b); ul.appendChild(li);
+    });
+  }
+
+  function select(id) {
+    const c = CASES.find(x => x.id === id); if (!c) return;
+    st.c = c;
+    $$("#thumbs button").forEach(b => b.dataset.id === id ? b.setAttribute("aria-current", "true") : b.removeAttribute("aria-current"));
+    img.src = c.input; img.alt = `Input image: ${c.title}`;
+    render();
+  }
+
+  function render() {
+    stopBuild();
+    const text = st.c.ours_svg;
+    wrap.innerHTML = "";
+    st.svg = parseSVG(text);
+    wrap.appendChild(st.svg);
+    wrap.classList.toggle("xray", st.xray);
+    ab.dataset.mode = st.mode;
+    $("#wipe").hidden = $("#wipe-handle").hidden = st.mode !== "wipe";
+    $$(".seg button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.mode === st.mode)));
+    const s = stats(st.svg), m = st.c.meta || {};
+    const rows = [["Title", st.c.title], ["Type", KINDNAME[m.kind || st.c.kind] || "Colour art"], ["Layers", m.layers ?? s.layers], ["Shapes", m.shapes ?? s.shapes],
+      ["Colours", m.colours ?? s.colours], ["Size", `${(new Blob([text]).size / 1024).toFixed(1)} kB`]].concat(m.sec != null ? [["Time", `${m.sec} s`]] : []);
+    $("#stats").innerHTML = rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("");
+    if (st.points) drawPoints();
+    layers();
+    $("#board-note").textContent = st.points ? `${st.nPts} anchor points` : "";
+    const dl = $("#dl-svg"); if (dl.href.startsWith("blob:")) URL.revokeObjectURL(dl.href);
+    dl.href = URL.createObjectURL(new Blob([text], { type: "image/svg+xml" }));
+    dl.download = `${st.c.id}.svg`;
+  }
+
+  const EYE_ON = `<svg viewBox="0 0 16 16"><path d="M1 8s2.5-5 7-5 7 5 7 5-2.5 5-7 5-7-5-7-5z"/><circle cx="8" cy="8" r="2"/></svg>`;
+  const EYE_OFF = `<svg viewBox="0 0 16 16"><path d="M2 2l12 12M1 8s2.5-5 7-5c1.4 0 2.6.5 3.6 1.1M15 8s-2.5 5-7 5c-1.4 0-2.6-.5-3.6-1.1"/></svg>`;
+  function layers() {
+    const ol = $("#layer-list"); ol.innerHTML = "";
+    const els = drawables(st.svg), seen = {}, total = {};
+    els.forEach(el => { const n = describe(el).name; total[n] = (total[n] || 0) + 1; });
+    els.slice().reverse().forEach(el => {
+      const d = describe(el), li = document.createElement("li");
+      if (total[d.name] > 1) { seen[d.name] = (seen[d.name] || 0) + 1; d.name = `${d.name} ${total[d.name] - seen[d.name] + 1}`; }
+      li.innerHTML = `<button type="button" class="eye" aria-pressed="true" aria-label="Hide ${d.name}">${EYE_ON}</button>
+        <span class="swatch" style="background:${fillOf(el, st.svg)}"></span><span class="lname">${d.name}<span class="lkind">${d.kind}</span></span>`;
+      const eye = $(".eye", li);
+      eye.addEventListener("click", () => {
+        const on = eye.getAttribute("aria-pressed") !== "true";
+        eye.setAttribute("aria-pressed", String(on)); eye.setAttribute("aria-label", `${on ? "Hide" : "Show"} ${d.name}`);
+        el.style.display = on ? "" : "none"; li.classList.toggle("off", !on); eye.innerHTML = on ? EYE_ON : EYE_OFF;
+      });
+      li.addEventListener("mouseenter", () => el.classList.add("hl"));
+      li.addEventListener("mouseleave", () => el.classList.remove("hl"));
+      ol.appendChild(li);
+    });
+  }
+
   function drawPoints() {
-    const vb = st.svg.viewBox.baseVal, sc = (vb && vb.width ? vb.width : 256) / 256;
-    const g = document.createElementNS(SVGNS, "g"); g.setAttribute("class", "pts"); st.nPts = 0;
-    const mk = (tag, attrs) => { const e = document.createElementNS(SVGNS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); return e; };
+    const vb = st.svg.viewBox.baseVal, r = 2.1 * (vb && vb.width ? vb.width : 256) / 256;
+    const g = mk("g", { class: "pts" }); st.nPts = 0;
     $$("path,polygon,polyline,circle,ellipse,rect", st.svg).forEach(s => {
-      if (s.closest('[data-role="stage"]') || s.closest(".pts") || s.closest('[style*="display: none"]')) return;
-      const sub = mk("g", {}); const tf = s.getAttribute("transform"); if (tf) sub.setAttribute("transform", tf);
-      const r = 2.1 * sc;
+      if (s.closest('[data-role="stage"]') || s.closest(".pts")) return;
+      const sub = mk("g", s.getAttribute("transform") ? { transform: s.getAttribute("transform") } : {});
       anchorsOf(s).forEach(p => {
         if (!isFinite(p.x) || !isFinite(p.y)) return;
-        if (p.handle) { sub.appendChild(mk("line", { x1: p.to.x, y1: p.to.y, x2: p.x, y2: p.y })); sub.appendChild(mk("circle", { cx: p.x, cy: p.y, r: r * 0.6, class: "handle" })); }
-        else if (p.center) { sub.appendChild(mk("circle", { cx: p.x, cy: p.y, r: r, class: "anchor" })); st.nPts++; }
+        if (p.handle) { sub.appendChild(mk("line", { x1: p.to.x, y1: p.to.y, x2: p.x, y2: p.y })); sub.appendChild(mk("circle", { cx: p.x, cy: p.y, r: r * .6, class: "handle" })); }
+        else if (p.center) { sub.appendChild(mk("circle", { cx: p.x, cy: p.y, r, class: "anchor" })); st.nPts++; }
         else { sub.appendChild(mk("rect", { x: p.x - r, y: p.y - r, width: 2 * r, height: 2 * r, class: "anchor" })); st.nPts++; }
       });
       g.appendChild(sub);
@@ -220,32 +245,34 @@
     st.svg.appendChild(g);
   }
 
-  // ---------- replay the build, back to front ----------
-  function stopBuild() { st.timer.forEach(clearTimeout); st.timer = []; $("#t-build").textContent = "Replay build"; }
+  function stopBuild() { st.timer.forEach(clearTimeout); st.timer = []; $("#t-build").textContent = "Replay"; }
   function build() {
-    if (st.mode === "input" || st.mode === "wipe") { st.mode = "ours"; render(); }
+    if (st.mode !== "ours") { st.mode = "ours"; render(); }
     if (st.timer.length) { stopBuild(); render(); return; }
     const els = drawables(st.svg); if (!els.length) return;
     $("#t-build").textContent = "Stop";
     els.forEach(e => e.style.opacity = 0);
-    const step = reduceMotion ? 350 : Math.max(380, Math.min(900, 5200 / els.length));
+    const step = reduceMotion ? 300 : Math.max(360, Math.min(850, 5000 / els.length));
     els.forEach((el, i) => st.timer.push(setTimeout(() => {
       const d = describe(el);
-      $("#board-note").textContent = `Layer ${i + 1} of ${els.length}: ${d.name.toLowerCase()} (${d.kind})`;
+      $("#board-note").textContent = `Layer ${i + 1} of ${els.length}: ${d.name.toLowerCase()}`;
       el.style.opacity = 1;
       if (!reduceMotion) shapesIn(el).forEach(s => {
-        let len = 0; try { len = s.getTotalLength(); } catch (e) { /* not measurable */ }
+        let len = 0; try { len = s.getTotalLength(); } catch (e) { len = 0; }
         if (!len) return;
-        s.animate([{ strokeDasharray: len, strokeDashoffset: len, stroke: "var(--select)", strokeWidth: 2, fillOpacity: 0 },
-          { strokeDasharray: len, strokeDashoffset: 0, stroke: "var(--select)", strokeWidth: 2, fillOpacity: 0, offset: 0.6 },
-          { strokeDasharray: len, strokeDashoffset: 0, stroke: "var(--select)", strokeWidth: 0, fillOpacity: 1 }],
-          { duration: step * 0.95, easing: "ease-out" });
+        s.animate([{ strokeDasharray: len, strokeDashoffset: len, stroke: "var(--accent)", strokeWidth: 2, fillOpacity: 0 },
+          { strokeDasharray: len, strokeDashoffset: 0, stroke: "var(--accent)", strokeWidth: 2, fillOpacity: 0, offset: .6 },
+          { strokeDasharray: len, strokeDashoffset: 0, stroke: "var(--accent)", strokeWidth: 0, fillOpacity: 1 }], { duration: step * .95, easing: "ease-out" });
       });
-      if (i === els.length - 1) st.timer.push(setTimeout(() => { st.timer = []; $("#t-build").textContent = "Replay build"; }, step));
-    }, 250 + i * step)));
+      if (i === els.length - 1) st.timer.push(setTimeout(() => { st.timer = []; $("#t-build").textContent = "Replay"; }, step));
+    }, 200 + i * step)));
   }
 
-  // ---------- wiring ----------
+  function copy(btn, text) {
+    navigator.clipboard.writeText(text).then(() => { const t = btn.textContent; btn.textContent = "Copied"; setTimeout(() => btn.textContent = t, 1400); },
+      () => { btn.textContent = "Select and copy"; });
+  }
+
   function wire() {
     $$(".filters button").forEach(b => b.addEventListener("click", () => {
       $$(".filters button").forEach(x => x.setAttribute("aria-pressed", String(x === b))); thumbs(b.dataset.level);
@@ -255,39 +282,56 @@
     $("#t-points").addEventListener("click", e => { st.points = !st.points; e.currentTarget.setAttribute("aria-pressed", String(st.points)); render(); });
     $("#t-build").addEventListener("click", build);
     $("#wipe").addEventListener("input", e => ab.style.setProperty("--wipe", `${e.target.value}%`));
-    const copy = (btn, text) => navigator.clipboard.writeText(text).then(() => { const t = btn.textContent; btn.textContent = "Copied"; setTimeout(() => btn.textContent = t, 1400); },
-      () => { btn.textContent = "Copy failed: select the text instead"; });
-    $("#copy-svg").addEventListener("click", e => copy(e.currentTarget, currentText()));
+    $("#copy-svg").addEventListener("click", e => copy(e.currentTarget, st.c.ours_svg));
     $("#copy-bib").addEventListener("click", e => copy(e.currentTarget, $("#bib").textContent));
+    // code tabs
+    const tabs = $$('.tabs [role="tab"]');
+    const show = t => tabs.forEach(x => { const on = x === t; x.setAttribute("aria-selected", String(on)); x.tabIndex = on ? 0 : -1; $("#" + x.getAttribute("aria-controls")).hidden = !on; });
+    tabs.forEach((t, i) => {
+      t.addEventListener("click", () => show(t));
+      t.addEventListener("keydown", e => { const d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0; if (d) { const n = tabs[(i + d + tabs.length) % tabs.length]; show(n); n.focus(); } });
+    });
+    $$(".panel pre").forEach(pre => {
+      const b = document.createElement("button"); b.type = "button"; b.className = "btn btn-ghost btn-sm copy"; b.textContent = "Copy";
+      b.addEventListener("click", () => copy(b, pre.textContent)); pre.parentNode.insertBefore(b, pre);
+    });
+    // header line on scroll + gentle reveal of sections
+    const nav = $(".nav"); const onScroll = () => nav.classList.toggle("scrolled", scrollY > 8); onScroll(); addEventListener("scroll", onScroll, { passive: true });
+    if ("IntersectionObserver" in window && !reduceMotion) {
+      const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }), { threshold: .12 });
+      $$(".trio, .block").forEach(el => { el.classList.add("reveal"); io.observe(el); });
+    }
   }
 
-  // ---------- demo (needs website/serve.py) ----------
+  // ---------- converter (needs website/serve.py) ----------
   async function demo() {
     const drop = $("#drop"), input = $("#file"), status = $("#demo-status");
     let online = false;
     try { online = location.protocol.startsWith("http") && (await fetch("api/health", { cache: "no-store" })).ok; } catch (e) { online = false; }
-    if (!online) { drop.classList.add("disabled"); input.disabled = true; $("#offline").hidden = false;
-      $(".drop-title", drop).textContent = "Upload needs the local converter"; $(".drop-sub", drop).textContent = "See below how to start it."; $("#modes").disabled = true; return; }
+    if (!online) {
+      drop.classList.add("disabled"); input.disabled = true; $("#offline").hidden = false; $("#modes").classList.add("off");
+      $(".drop-title", drop).textContent = "Runs on your machine"; $("#drop-sub").textContent = "Start the local converter to upload.";
+      return;
+    }
     async function go(file) {
       if (!file || !file.type.startsWith("image/")) { status.textContent = "That file is not an image. Choose a PNG, JPG or WebP."; return; }
       if (file.size > 10 * 1024 * 1024) { status.textContent = "That image is over 10 MB. Choose a smaller one."; return; }
       const mode = (document.querySelector('input[name="mode"]:checked') || {}).value || "auto";
-      status.textContent = `Converting ${file.name}. One-colour icons take seconds, detailed colour artwork up to a minute or two.`;
-      drop.classList.add("disabled"); input.disabled = true;
+      status.textContent = `Converting ${file.name}…`;
+      drop.classList.add("busy"); input.disabled = true;
       try {
         const r = await fetch(`api/vectorize?mode=${encodeURIComponent(mode)}`, { method: "POST", body: file });
         const j = await r.json();
-        if (!r.ok) throw new Error(j.error || "The server could not convert this image.");
+        if (!r.ok) throw new Error(j.error || "The converter could not read this image.");
         const id = `upload_${Date.now()}`;
-        CASES.unshift({ id, title: file.name.replace(/\.[^.]+$/, "").slice(0, 28), level: "upload", gt_shapes: null,
-          input: URL.createObjectURL(file), ours_svg: j.svg, vtracer_svg: null,
+        CASES.unshift({ id, title: file.name.replace(/\.[^.]+$/, "").slice(0, 28), level: "upload", kind: j.kind, input: URL.createObjectURL(file), ours_svg: j.svg,
           meta: { kind: j.kind, layers: j.layers, shapes: j.shapes, colours: j.colours, sec: j.sec } });
         $$(".filters button").forEach(x => x.setAttribute("aria-pressed", String(x.dataset.level === "all")));
         thumbs(); select(id);
-        status.textContent = `${KINDNAME[j.kind] || "Converted"}: ${j.layers} layer${j.layers === 1 ? "" : "s"}, ${j.shapes} shape${j.shapes === 1 ? "" : "s"}, ${j.sec} s. Open in the viewer below.`;
-        $("#gallery").scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth" });
+        status.textContent = `${KINDNAME[j.kind] || "Done"}: ${j.layers} layer${j.layers === 1 ? "" : "s"}, ${j.shapes} shape${j.shapes === 1 ? "" : "s"} in ${j.sec} s.`;
+        $("#examples").scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth" });
       } catch (e) { status.textContent = e.message; }
-      finally { drop.classList.remove("disabled"); input.disabled = false; input.value = ""; }
+      finally { drop.classList.remove("busy"); input.disabled = false; input.value = ""; }
     }
     input.addEventListener("change", () => go(input.files[0]));
     ["dragenter", "dragover"].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add("over"); }));
@@ -295,23 +339,7 @@
     drop.addEventListener("drop", e => go(e.dataTransfer.files[0]));
   }
 
-  // ---------- code tabs + copy buttons ----------
-  function codeTabs() {
-    const tabs = $$('.tabs [role="tab"]');
-    const show = t => tabs.forEach(x => { const on = x === t; x.setAttribute("aria-selected", String(on)); x.tabIndex = on ? 0 : -1; $("#" + x.getAttribute("aria-controls")).hidden = !on; });
-    tabs.forEach((t, i) => {
-      t.addEventListener("click", () => show(t));
-      t.addEventListener("keydown", e => { const d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
-        if (d) { const n = tabs[(i + d + tabs.length) % tabs.length]; show(n); n.focus(); } });
-    });
-    $$(".panel pre").forEach(pre => {
-      const b = document.createElement("button"); b.type = "button"; b.className = "btn small copy"; b.textContent = "Copy";
-      b.addEventListener("click", () => navigator.clipboard.writeText(pre.textContent).then(() => { b.textContent = "Copied"; setTimeout(() => b.textContent = "Copy", 1400); }, () => { b.textContent = "Select and copy"; }));
-      pre.parentNode.insertBefore(b, pre);
-    });
-  }
-
-  hero(); thumbs(); wire(); codeTabs();
-  if (CASES.length) select((CASES.find(c => c.id === "emoji_1f3c4-1f3fd") || CASES.find(c => c.id === "high_occ_0123") || CASES[0]).id);
-  demo();
+  thumbs(); wire();
+  if (CASES.length) select((CASES.find(c => c.id === "emoji_1f3c4-1f3fd") || CASES[0]).id);
+  demo(); hero();
 })();
