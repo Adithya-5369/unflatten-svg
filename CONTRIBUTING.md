@@ -5,8 +5,8 @@ straight to `main`.
 
 ## 1. Fork and branch
 
-    git clone https://github.com/<you>/progressive-layered-svg
-    cd progressive-layered-svg
+    git clone https://github.com/<you>/unflatten-svg
+    cd unflatten-svg
     git checkout -b <short-name-for-your-change>
 
 Use one branch per change, named for what it does, for example `fix-hidden-parts` or `faster-lineart`.

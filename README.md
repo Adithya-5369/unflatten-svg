@@ -3,7 +3,7 @@
 **Images back into the layers they were drawn with.** Upload an icon, emoji, logo or drawing; get an SVG a designer
 could have made: real geometric shapes, hidden parts drawn whole, every layer named and in back-to-front order.
 
-[Website](https://adithya-5369.github.io/progressive-layered-svg/) · [Architecture](docs/ARCHITECTURE.md) · [Results](docs/RESULTS.md) · [Code](#inference) · [Host it](deploy/README.md) · [Contribute](CONTRIBUTING.md) · [Citation](#citation)
+[Website](https://adithya-5369.github.io/unflatten-svg/) · [Architecture](docs/ARCHITECTURE.md) · [Results](docs/RESULTS.md) · [Code](#inference) · [Host it](deploy/README.md) · [Contribute](CONTRIBUTING.md) · [Citation](#citation)
 
 ![Architecture](docs/architecture_final.png)
 
@@ -40,8 +40,8 @@ Python 3.11+ on Windows, macOS or Linux. `cairosvg` needs the Cairo library (on 
 `cairo` wheel; on macOS `brew install cairo`; on Linux `apt install libcairo2`).
 
 ```bash
-git clone https://github.com/Adithya-5369/progressive-layered-svg.git
-cd progressive-layered-svg
+git clone https://github.com/Adithya-5369/unflatten-svg.git
+cd unflatten-svg
 python -m venv venv
 venv\Scripts\activate            # macOS / Linux: source venv/bin/activate
 pip install -r requirements.txt
@@ -113,7 +113,7 @@ python -m src.evaluation.underdraw_protocol run --variants ours_pro,vtracer
             Feedback for Editable Vector Graphics},
   author = {B.Tech Major Project Team, NIT Andhra Pradesh},
   year   = {2026},
-  url    = {https://github.com/Adithya-5369/progressive-layered-svg}
+  url    = {https://github.com/Adithya-5369/unflatten-svg}
 }
 ```
 
