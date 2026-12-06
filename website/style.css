@@ -264,9 +264,6 @@ main > section, .foot { max-width: var(--max); margin: 0 auto; padding-left: var
 .svgwrap .pts .handle { fill: var(--blue); }
 .svgwrap .pts line { stroke: var(--blue); stroke-width: .8px; vector-effect: non-scaling-stroke; opacity: .7; }
 .side { display: flex; flex-direction: column; min-height: 0; max-height: 740px; padding: 20px; }
-.facts { display: grid; grid-template-columns: auto 1fr; gap: 8px 12px; margin: 0 0 20px; font-size: 14px; padding-bottom: 18px; border-bottom: 1px solid var(--line); }
-.facts dt { color: var(--ink-3); }
-.facts dd { margin: 0; text-align: right; font-weight: 500; font-variant-numeric: tabular-nums; }
 .side h3 { font: 500 11px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); margin-bottom: 8px; }
 #layer-list { list-style: none; margin: 0; padding: 0; overflow-y: auto; flex: 1; display: grid; gap: 2px; align-content: start; scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
 #layer-list li { display: grid; grid-template-columns: 28px 14px 1fr; gap: 10px; align-items: center; padding: 6px; border-radius: var(--r-sm); font-size: 14px; }
@@ -343,7 +340,7 @@ main > section, .foot { max-width: var(--max); margin: 0 auto; padding-left: var
 .step-n { font: 500 13px var(--mono); color: var(--blue); }
 .step-card h3 { margin: 6px 0 0; font-size: 20px; font-weight: 500; letter-spacing: -0.025em; }
 .step-card p { margin: 0; color: var(--ink-2); font-size: 15px; flex: 1; }
-.step-card code { margin-top: 10px; padding: 10px 14px; border-radius: var(--r-sm); background: var(--navy); color: #e6ecf5; font: 400 13px var(--mono); overflow-x: auto; white-space: nowrap; }
+.wip-note { margin: 10px 0 0; font-size: 13px; color: var(--ink-3); }
 @media (max-width: 1000px) { .contrib-steps { grid-template-columns: minmax(0, 1fr); } }
 
 /* ---------- floating cta ---------- */
