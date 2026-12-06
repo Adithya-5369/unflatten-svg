@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs><linearGradient id="grad1" gradientUnits="userSpaceOnUse" x1="139.4" y1="203.1" x2="215.7" y2="60.4"><stop offset="0" stop-color="#ebe9ea"/><stop offset="1" stop-color="#f2f0f1"/></linearGradient><linearGradient id="grad2" gradientUnits="userSpaceOnUse" x1="68.4" y1="199.1" x2="72.0" y2="41.7"><stop offset="0" stop-color="#cfcfcf"/><stop offset="1" stop-color="#d3d3d3"/></linearGradient></defs>
+  <g id="canvas" data-role="stage"><rect x="0" y="0" width="256" height="256" fill="#ffffff"/></g>
+  <g id="object_1" data-role="object" data-object="object">
+    <rect x="126" y="43" width="117" height="157" id="shape_1" data-shape="rect" fill="url(#grad1)"/>
+    <polygon points="260,58.3 260,197.1 247.1,210.3 237.1,214 124.9,214 126.6,202 20.2,201.5 21.5,197 236,199.5 243,192.5 238.7,46.7" id="shape_2" data-shape="polygon" fill="#506366"/>
+  </g>
+  <path d="M128.6 213.9 C106.5 209.9 25.8 216.6 11.5 211.9 C3.8 209.3 3.8 199 -3.8 199.5 C-10.9 152.6 -21.3 98.7 -3.5 57.2 C31.6 31.9 76.9 47 128 43 L128 199.2 C102.4 199.4 44.2 198.8 22.4 199.5 C44.2 200.2 102.3 199.6 128 199.8 L127.9 200.5 C128.3 204.5 127.4 211.5 128.6 213.9 Z" fill-rule="evenodd" id="shape_0" data-amodal="background_convex" data-shape="path" fill="url(#grad2)"/>
+  <polygon points="128,214 16.2,214 -4,198.6 -4,59.4 13,47.8 13,193.9 22.3,200 128,200" id="shape_3" data-shape="polygon" fill="#3a484a"/>
+  <g id="object_2" data-role="object" data-object="object">
+    <polygon points="242.5,190.6 242.5,100 184.9,43.1 236.3,42.9 242.9,49.9" id="shape_4" data-shape="polygon" fill="#d2d2d2"/>
+    <rect x="148" y="133" width="75" height="7" id="shape_6" data-shape="rect" fill="#d2d2d2"/>
+  </g>
+  <g id="object_3" data-role="object" data-object="object">
+    <rect x="33.1" y="71" width="74.8" height="8" id="shape_5" data-shape="rect" fill="#b2b2b2"/>
+    <rect x="33" y="133" width="75" height="7" id="shape_7" data-shape="rect" fill="#b2b2b2"/>
+    <rect x="33.1" y="102" width="74.9" height="7" id="shape_8" data-shape="rect" fill="#b2b2b2"/>
+  </g>
+  <g id="details_2" data-role="object" data-object="details">
+    <path id="shape_9" data-amodal="mirror_h" d="M238.5 213.6 C214.5 213.9 101.1 214.1 82.4 213.5 C90.6 213 230.4 213 238.6 213.5 L238.5 213.6 Z" fill="#d2d2d2"/>
+    <path id="shape_10" d="M127.5 213.6 C110.2 213.9 31 214.1 17.4 213.5 C23.7 213 121.3 213 127.6 213.5 L127.5 213.6 Z" fill="#b2b2b2"/>
+    <g id="details_2_detail" data-role="detail">
+      <path d="M238.5 213.7 L128.3 213.5 L237.5 213.1 Z" fill="#c5cbcc"/>
+      <path d="M127.5 213.7 L17.3 213.5 L126.5 213.1 Z" fill="#969fa1"/>
+    </g>
+  </g>
+</svg>

@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <g id="canvas" data-role="stage"><rect x="0" y="0" width="256" height="256" fill="#ffffff"/></g>
+  <g id="object_1" data-role="object" data-object="object">
+    <path d="M133.3 145.6 C117.2 152.1 100.8 132.2 86.3 141.6 C77.7 136.3 66.4 135.4 56.5 130.8 C55.7 130.5 55.4 124.4 52.5 123.1 C21.7 110.1 17.8 109.5 0.3 78.5 C2.1 78.2 2.7 75.7 4.5 76.1 C36.3 115.3 80.8 137.3 130.1 137 L133.3 145.6 Z" fill-rule="evenodd" id="shape_0" data-shape="path" fill="#4d4d4d"/>
+    <path d="M144.6 146.1 C139.3 146.7 131.7 147 126.2 143.5 L126.5 142.2 C127.7 141 128.4 143.8 129.6 142.5 C127 142.7 128.2 139 128.1 137.5 C129.8 135 139.2 136 142.5 136 C157 136 173 130.4 186.5 125.9 C209.5 118.2 236.2 94.5 251.5 76.1 C252.8 75.6 254.1 77.7 254.9 78.5 L254.9 80.5 L246.1 90.5 C245.9 91.2 248.2 95.1 246.5 97 C238.7 105.9 219.6 104.4 222.8 117.8 C202.3 115.6 200.4 131.2 198.5 131.9 L170.5 141.9 C170.5 141.9 152.4 133.4 144.6 146.1 Z" fill-rule="evenodd" id="shape_1" data-shape="path" fill="#000000"/>
+    <polygon points="0.1,134.3 9.9,91.6 40.1,117.3" id="shape_2" data-shape="polygon" fill="#f49ad1"/>
+    <polygon points="256.1,134.1 215.8,117 231.8,104.7 245.5,91.3 246.9,92.5" id="shape_3" data-shape="polygon" fill="#d2de79"/>
+    <polygon points="196.3,168.5 164.5,139.3 201.5,125.9" id="shape_4" data-shape="polygon" fill="#8edcc6"/>
+  </g>
+  <g id="object_2" data-role="object" data-object="object">
+    <polygon points="60.2,168.3 54.8,125.5 91.7,139.2" id="shape_5" data-shape="polygon" fill="#eec356"/>
+    <polygon points="128.3,180.3 108.2,141.8 147.4,142.2" id="shape_6" data-shape="polygon" fill="#c42c78"/>
+  </g>
+</svg>

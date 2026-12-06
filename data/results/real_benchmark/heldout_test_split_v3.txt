@@ -1,0 +1,32 @@
+split=test n=100  (130s)
+trace_bgrect                             recon_ssim=0.920 recon_l1=0.016 full_iou_all=0.578 full_iou_occluded=0.584 recovered_at_0_9=0.215 fragmentation=2.069 z_acc=0.960 sec=0.22 err=0
+ours_full                                recon_ssim=0.924 recon_l1=0.015 full_iou_all=0.589 full_iou_occluded=0.619 recovered_at_0_9=0.261 fragmentation=2.056 z_acc=0.961 sec=0.44 err=0
+ours_prog                                recon_ssim=0.938 recon_l1=0.012 full_iou_all=0.608 full_iou_occluded=0.673 recovered_at_0_9=0.322 fragmentation=2.929 z_acc=0.972 sec=4.66 err=0
+ours_prog:detail_passes=0                recon_ssim=0.936 recon_l1=0.013 full_iou_all=0.605 full_iou_occluded=0.673 recovered_at_0_9=0.322 fragmentation=2.199 z_acc=0.971 sec=4.54 err=0
+
+ours_full vs trace_bgrect
+  recon_ssim         diff=+0.0035 CI=(+0.0019,+0.0053) p=3.6e-06 W/T/L=49/33/18
+  recon_l1           diff=-0.0011 CI=(-0.0019,-0.0005) p=1.5e-06 W/T/L=17/33/50
+  full_iou_all       diff=+0.0102 CI=(+0.0028,+0.0179) p=4.4e-05 W/T/L=42/47/11
+  full_iou_occluded  diff=+0.0351 CI=(+0.0216,+0.0503) p=1.2e-06 W/T/L=31/69/0
+  recovered_at_0_9   diff=+0.0460 CI=(+0.0160,+0.0765) p=0.0034 W/T/L=26/69/5
+  fragmentation      diff=-0.0129 CI=(-0.0317,+0.0000) p=0.11 W/T/L=0/97/3
+  z_acc              diff=+0.0018 CI=(-0.0391,+0.0428) p=1 W/T/L=2/66/3
+
+ours_prog vs trace_bgrect
+  recon_ssim         diff=+0.0171 CI=(+0.0128,+0.0215) p=8.9e-12 W/T/L=76/6/18
+  recon_l1           diff=-0.0038 CI=(-0.0052,-0.0026) p=4.1e-11 W/T/L=19/6/75
+  full_iou_all       diff=+0.0297 CI=(+0.0105,+0.0493) p=0.0064 W/T/L=57/7/36
+  full_iou_occluded  diff=+0.0894 CI=(+0.0554,+0.1196) p=3.6e-09 W/T/L=62/25/13
+  recovered_at_0_9   diff=+0.1073 CI=(+0.0557,+0.1571) p=0.00011 W/T/L=45/43/12
+  fragmentation      diff=+0.8597 CI=(+0.2237,+1.8798) p=2e-07 W/T/L=36/63/1
+  z_acc              diff=+0.0294 CI=(+0.0025,+0.0657) p=0.08 W/T/L=4/63/1
+
+ours_prog:detail_passes=0 vs trace_bgrect
+  recon_ssim         diff=+0.0157 CI=(+0.0114,+0.0202) p=3.7e-10 W/T/L=70/7/23
+  recon_l1           diff=-0.0035 CI=(-0.0048,-0.0023) p=2.2e-09 W/T/L=24/7/69
+  full_iou_all       diff=+0.0267 CI=(+0.0076,+0.0461) p=0.013 W/T/L=56/7/37
+  full_iou_occluded  diff=+0.0892 CI=(+0.0552,+0.1192) p=4.1e-09 W/T/L=61/26/13
+  recovered_at_0_9   diff=+0.1073 CI=(+0.0557,+0.1571) p=0.00011 W/T/L=45/43/12
+  fragmentation      diff=+0.1299 CI=(+0.0789,+0.1871) p=4.9e-06 W/T/L=29/69/2
+  z_acc              diff=+0.0294 CI=(+0.0025,+0.0657) p=0.08 W/T/L=4/63/1

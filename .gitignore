@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+venv/
+.venv/
+*.pkl
+data/raw/*
+!data/raw/underdraw_like/
+checkpoints/
+external/
+.DS_Store

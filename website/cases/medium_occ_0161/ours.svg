@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs><linearGradient id="grad1" gradientUnits="userSpaceOnUse" x1="152.5" y1="138.1" x2="104.7" y2="117.9"><stop offset="0" stop-color="#ffcf5b"/><stop offset="1" stop-color="#ffcf5b"/></linearGradient></defs>
+  <g id="canvas" data-role="stage"><rect x="0" y="0" width="256" height="256" fill="#cdd6e0"/></g>
+  <g id="ring_1" data-role="object" data-object="ring">
+    <path d="M188.4 260 L68.6 260 C63.8 253.3 55.2 244.7 48 237.5 L85.2 200.3 C73.6 192.5 63.1 183.2 55.8 170.7 C55.9 170.3 55.2 171.4 54.5 172 L18.5 208 C11.3 200.8 2.7 192.2 -4 187.4 L-4 68.6 C2.7 63.8 11.3 55.2 18.5 48 L56 85.5 C55.2 84.6 55.9 85.7 56.8 84.5 C63.6 73.4 72.9 62.9 85.4 55.9 L48 18.5 C55.2 11.3 63.8 2.7 68.6 -4 L187.4 -4 C192.2 2.7 200.8 11.3 208 18.5 L170.6 55.9 C182.7 62.7 193.1 73.3 200.2 85.3 C200.1 85.7 200.8 84.6 201.5 84 L237.5 48 C244.7 55.2 253.3 63.8 260 68.6 L260 187.4 C253.3 192.2 244.7 200.8 237.5 208 L200 170.5 C200.8 171.4 200.1 170.3 199.2 171.5 C192.9 183.2 182.5 192.6 170.8 200.3 L208 237.5 C201.7 244.8 191.1 251.9 188.4 260 Z" fill-rule="evenodd" id="shape_0" data-shape="path" fill="#ffffff"/>
+  </g>
+  <g id="ring_2" data-role="object" data-object="ring">
+    <circle cx="128" cy="128" r="65.6" id="shape_1" data-shape="circle" fill="#ffd15c"/>
+  </g>
+  <g id="ring_3" data-role="object" data-object="ring">
+    <circle cx="128" cy="128" r="53.8" id="shape_2" data-shape="circle" fill="#f8b64c"/>
+  </g>
+  <path d="M132.5 163.8 L126.5 163.9 C123 162.2 127.1 156.4 122.9 156.4 C117.8 155.6 110.1 152 105 148.2 L111.2 138.6 C115.7 142.7 120.1 144.5 125.2 146.1 C124.8 141.8 125 137.4 125.2 133.1 C100.8 129.2 101.1 103.3 124.8 99.5 L125.2 92.5 L126.5 92 L132.5 92.2 C134.2 94.4 131 100.1 135.4 100.6 C138.5 100.7 145.5 103.7 150.2 107.6 L143.7 116.1 C140.1 113.7 135.9 111.9 132.3 109.9 C133.5 113.4 133.1 118.2 132.5 121.7 C157.6 125.4 157.9 152.9 133.2 156.5 C132.5 158.6 133.7 162.1 132.5 163.8 Z" fill-rule="evenodd" id="shape_3" data-shape="path" fill="url(#grad1)"/>
+</svg>

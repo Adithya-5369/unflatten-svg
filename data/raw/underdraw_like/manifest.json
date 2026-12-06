@@ -1,0 +1,2462 @@
+{
+ "twemoji_1f575-1f3fd.svg": {
+  "lib": "twemoji",
+  "src": "src/twemoji/assets/svg/1f575-1f3fd.svg",
+  "n_layers": 13,
+  "n_targets": 10,
+  "ambiguous": [
+   true,
+   true,
+   true,
+   false,
+   false,
+   false,
+   false,
+   true,
+   true,
+   true
+  ]
+ },
+ "twemoji_1f3c3-1f3fe-200d-2640-fe0f.svg": {
+  "lib": "twemoji",
+  "src": "src/twemoji/assets/svg/1f3c3-1f3fe-200d-2640-fe0f.svg",
+  "n_layers": 16,
+  "n_targets": 8,
+  "ambiguous": [
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false
+  ]
+ },
+ "twemoji_1f647-1f3fc.svg": {
+  "lib": "twemoji",
+  "src": "src/twemoji/assets/svg/1f647-1f3fc.svg",
+  "n_layers": 7,
+  "n_targets": 3,
+  "ambiguous": [
+   false,
+   false,
+   false
+  ]
+ },
+ "twemoji_1f936-1f3fe.svg": {
+  "lib": "twemoji",
+  "src": "src/twemoji/assets/svg/1f936-1f3fe.svg",
+  "n_layers": 17,
+  "n_targets": 11,
+  "ambiguous": [
+   false,
+   true,
+   false,
+   false,
+   false,
+   false,
+   true,
+   true,
+   true,
+   true,
+   true
+  ]
+ },
+ "twemoji_1f1e7-1f1f3.svg": {
+  "lib": "twemoji",
+  "src": "src/twemoji/assets/svg/1f1e7-1f1f3.svg",
+  "n_layers": 6,
+  "n_targets": 3,
+  "ambiguous": [
+   false,
+   false,
+   false
+  ]
+ },
+ "twemoji_1f9cf-1f3fe-200d-2642-fe0f.svg": {
+  "lib": "twemoji",
+  "src": "src/twemoji/assets/svg/1f9cf-1f3fe-200d-2642-fe0f.svg",
+  "n_layers": 13,
+  "n_targets": 7,
+  "ambiguous": [
+   false,
+   true,
+   false,
+   true,
+   true,
+   false,
+   false
+  ]
+ },
+ "twemoji_1f93d-1f3fe-200d-2642-fe0f.svg": {
+  "lib": "twemoji",
+  "src": "src/twemoji/assets/svg/1f93d-1f3fe-200d-2642-fe0f.svg",
+  "n_layers": 5,
+  "n_targets": 2,
+  "ambiguous": [
+   false,
+   false
+  ]
+ },
+ "twemoji_1f468-1f3fc-200d-1f4bb.svg": {
+  "lib": "twemoji",
+  "src": "src/twemoji/assets/svg/1f468-1f3fc-200d-1f4bb.svg",
+  "n_layers": 13,
+  "n_targets": 8,
+  "ambiguous": [
+   false,
+   true,
+   false,
+   true,
+   true,
+   true,
+   true,
+   false
+  ]
+ },
+ "twemoji_1f46e-1f3ff-200d-2640-fe0f.svg": {
+  "lib": "twemoji",
+  "src": "src/twemoji/assets/svg/1f46e-1f3ff-200d-2640-fe0f.svg",
+  "n_layers": 22,
+  "n_targets": 12,
+  "ambiguous": [
+   false,
+   true,
+   true,
+   true,
+   false,
+   true,
+   true,
+   true,
+   false,
+   false,
+   false,
+   false
+  ]
+ },
+ "twemoji_1f9d8-200d-2642-fe0f.svg": {
+  "lib": "twemoji",
+  "src": "src/twemoji/assets/svg/1f9d8-200d-2642-fe0f.svg",
+  "n_layers": 12,
+  "n_targets": 8,
+  "ambiguous": [
+   false,
+   true,
+   true,
+   true,
+   true,
+   false,
+   false,
+   false
+  ]
+ },
+ "twemoji_1f926-1f3fc-200d-2640-fe0f.svg": {
+  "lib": "twemoji",
+  "src": "src/twemoji/assets/svg/1f926-1f3fc-200d-2640-fe0f.svg",
+  "n_layers": 16,
+  "n_targets": 13,
+  "ambiguous": [
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   false,
+   true,
+   false,
+   true,
+   false
+  ]
+ },
+ "twemoji_1f6b6-200d-2642-fe0f.svg": {
+  "lib": "twemoji",
+  "src": "src/twemoji/assets/svg/1f6b6-200d-2642-fe0f.svg",
+  "n_layers": 9,
+  "n_targets": 7,
+  "ambiguous": [
+   false,
+   false,
+   true,
+   true,
+   false,
+   false,
+   false
+  ]
+ },
+ "twemoji_1f4ea.svg": {
+  "lib": "twemoji",
+  "src": "src/twemoji/assets/svg/1f4ea.svg",
+  "n_layers": 5,
+  "n_targets": 3,
+  "ambiguous": [
+   false,
+   true,
+   false
+  ]
+ },
+ "twemoji_1f931-1f3fd.svg": {
+  "lib": "twemoji",
+  "src": "src/twemoji/assets/svg/1f931-1f3fd.svg",
+  "n_layers": 14,
+  "n_targets": 8,
+  "ambiguous": [
+   false,
+   true,
+   false,
+   true,
+   true,
+   false,
+   true,
+   false
+  ]
+ },
+ "twemoji_1f9a4.svg": {
+  "lib": "twemoji",
+  "src": "src/twemoji/assets/svg/1f9a4.svg",
+  "n_layers": 15,
+  "n_targets": 10,
+  "ambiguous": [
+   false,
+   true,
+   false,
+   false,
+   true,
+   true,
+   false,
+   true,
+   true,
+   true
+  ]
+ },
+ "twemoji_1f99b.svg": {
+  "lib": "twemoji",
+  "src": "src/twemoji/assets/svg/1f99b.svg",
+  "n_layers": 7,
+  "n_targets": 3,
+  "ambiguous": [
+   true,
+   true,
+   false
+  ]
+ },
+ "twemoji_1f439.svg": {
+  "lib": "twemoji",
+  "src": "src/twemoji/assets/svg/1f439.svg",
+  "n_layers": 8,
+  "n_targets": 4,
+  "ambiguous": [
+   true,
+   true,
+   false,
+   true
+  ]
+ },
+ "twemoji_1f3c4-1f3fc-200d-2642-fe0f.svg": {
+  "lib": "twemoji",
+  "src": "src/twemoji/assets/svg/1f3c4-1f3fc-200d-2642-fe0f.svg",
+  "n_layers": 11,
+  "n_targets": 8,
+  "ambiguous": [
+   false,
+   false,
+   false,
+   false,
+   true,
+   true,
+   false,
+   false
+  ]
+ },
+ "twemoji_1f9d1-1f3fb-200d-1f692.svg": {
+  "lib": "twemoji",
+  "src": "src/twemoji/assets/svg/1f9d1-1f3fb-200d-1f692.svg",
+  "n_layers": 16,
+  "n_targets": 10,
+  "ambiguous": [
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false
+  ]
+ },
+ "twemoji_1f553.svg": {
+  "lib": "twemoji",
+  "src": "src/twemoji/assets/svg/1f553.svg",
+  "n_layers": 4,
+  "n_targets": 3,
+  "ambiguous": [
+   false,
+   false,
+   true
+  ]
+ },
+ "twemoji_1f631.svg": {
+  "lib": "twemoji",
+  "src": "src/twemoji/assets/svg/1f631.svg",
+  "n_layers": 5,
+  "n_targets": 2,
+  "ambiguous": [
+   false,
+   false
+  ]
+ },
+ "twemoji_1f9ce-1f3ff-200d-27a1-fe0f.svg": {
+  "lib": "twemoji",
+  "src": "src/twemoji/assets/svg/1f9ce-1f3ff-200d-27a1-fe0f.svg",
+  "n_layers": 8,
+  "n_targets": 6,
+  "ambiguous": [
+   true,
+   true,
+   false,
+   false,
+   false,
+   false
+  ]
+ },
+ "twemoji_1f472-1f3fe.svg": {
+  "lib": "twemoji",
+  "src": "src/twemoji/assets/svg/1f472-1f3fe.svg",
+  "n_layers": 8,
+  "n_targets": 3,
+  "ambiguous": [
+   false,
+   false,
+   false
+  ]
+ },
+ "twemoji_1f90f-1f3fc.svg": {
+  "lib": "twemoji",
+  "src": "src/twemoji/assets/svg/1f90f-1f3fc.svg",
+  "n_layers": 2,
+  "n_targets": 1,
+  "ambiguous": [
+   false
+  ]
+ },
+ "twemoji_1f9d3.svg": {
+  "lib": "twemoji",
+  "src": "src/twemoji/assets/svg/1f9d3.svg",
+  "n_layers": 5,
+  "n_targets": 2,
+  "ambiguous": [
+   true,
+   false
+  ]
+ },
+ "twemoji_1f64e-1f3ff.svg": {
+  "lib": "twemoji",
+  "src": "src/twemoji/assets/svg/1f64e-1f3ff.svg",
+  "n_layers": 8,
+  "n_targets": 4,
+  "ambiguous": [
+   false,
+   false,
+   true,
+   true
+  ]
+ },
+ "twemoji_1f9d9-1f3fc-200d-2642-fe0f.svg": {
+  "lib": "twemoji",
+  "src": "src/twemoji/assets/svg/1f9d9-1f3fc-200d-2642-fe0f.svg",
+  "n_layers": 12,
+  "n_targets": 8,
+  "ambiguous": [
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false
+  ]
+ },
+ "twemoji_1f377.svg": {
+  "lib": "twemoji",
+  "src": "src/twemoji/assets/svg/1f377.svg",
+  "n_layers": 6,
+  "n_targets": 4,
+  "ambiguous": [
+   false,
+   true,
+   true,
+   false
+  ]
+ },
+ "twemoji_1f9d7-200d-2642-fe0f.svg": {
+  "lib": "twemoji",
+  "src": "src/twemoji/assets/svg/1f9d7-200d-2642-fe0f.svg",
+  "n_layers": 18,
+  "n_targets": 13,
+  "ambiguous": [
+   false,
+   false,
+   false,
+   true,
+   true,
+   true,
+   false,
+   false,
+   false,
+   true,
+   true,
+   true,
+   false
+  ]
+ },
+ "twemoji_1f937-1f3fe-200d-2640-fe0f.svg": {
+  "lib": "twemoji",
+  "src": "src/twemoji/assets/svg/1f937-1f3fe-200d-2640-fe0f.svg",
+  "n_layers": 14,
+  "n_targets": 5,
+  "ambiguous": [
+   false,
+   false,
+   false,
+   false,
+   false
+  ]
+ },
+ "twemoji_1f994.svg": {
+  "lib": "twemoji",
+  "src": "src/twemoji/assets/svg/1f994.svg",
+  "n_layers": 9,
+  "n_targets": 5,
+  "ambiguous": [
+   false,
+   false,
+   false,
+   true,
+   false
+  ]
+ },
+ "twemoji_1f1eb-1f1ef.svg": {
+  "lib": "twemoji",
+  "src": "src/twemoji/assets/svg/1f1eb-1f1ef.svg",
+  "n_layers": 19,
+  "n_targets": 7,
+  "ambiguous": [
+   false,
+   false,
+   true,
+   false,
+   false,
+   false,
+   false
+  ]
+ },
+ "twemoji_1f1f5-1f1f2.svg": {
+  "lib": "twemoji",
+  "src": "src/twemoji/assets/svg/1f1f5-1f1f2.svg",
+  "n_layers": 16,
+  "n_targets": 6,
+  "ambiguous": [
+   false,
+   false,
+   false,
+   true,
+   false,
+   false
+  ]
+ },
+ "twemoji_1f468-1f3fc-200d-2764-fe0f-200d-1f48b-200d-1f468-1f3fc.svg": {
+  "lib": "twemoji",
+  "src": "src/twemoji/assets/svg/1f468-1f3fc-200d-2764-fe0f-200d-1f48b-200d-1f468-1f3fc.svg",
+  "n_layers": 9,
+  "n_targets": 4,
+  "ambiguous": [
+   false,
+   false,
+   false,
+   false
+  ]
+ },
+ "twemoji_1f647-1f3fb.svg": {
+  "lib": "twemoji",
+  "src": "src/twemoji/assets/svg/1f647-1f3fb.svg",
+  "n_layers": 7,
+  "n_targets": 3,
+  "ambiguous": [
+   false,
+   false,
+   false
+  ]
+ },
+ "twemoji_1f937-1f3ff.svg": {
+  "lib": "twemoji",
+  "src": "src/twemoji/assets/svg/1f937-1f3ff.svg",
+  "n_layers": 13,
+  "n_targets": 5,
+  "ambiguous": [
+   false,
+   false,
+   false,
+   false,
+   false
+  ]
+ },
+ "twemoji_261d-1f3fe.svg": {
+  "lib": "twemoji",
+  "src": "src/twemoji/assets/svg/261d-1f3fe.svg",
+  "n_layers": 3,
+  "n_targets": 1,
+  "ambiguous": [
+   false
+  ]
+ },
+ "twemoji_1f616.svg": {
+  "lib": "twemoji",
+  "src": "src/twemoji/assets/svg/1f616.svg",
+  "n_layers": 2,
+  "n_targets": 1,
+  "ambiguous": [
+   false
+  ]
+ },
+ "twemoji_1f533.svg": {
+  "lib": "twemoji",
+  "src": "src/twemoji/assets/svg/1f533.svg",
+  "n_layers": 2,
+  "n_targets": 1,
+  "ambiguous": [
+   false
+  ]
+ },
+ "twemoji_1f647.svg": {
+  "lib": "twemoji",
+  "src": "src/twemoji/assets/svg/1f647.svg",
+  "n_layers": 7,
+  "n_targets": 3,
+  "ambiguous": [
+   false,
+   false,
+   false
+  ]
+ },
+ "twemoji_1f466-1f3fe.svg": {
+  "lib": "twemoji",
+  "src": "src/twemoji/assets/svg/1f466-1f3fe.svg",
+  "n_layers": 5,
+  "n_targets": 2,
+  "ambiguous": [
+   true,
+   true
+  ]
+ },
+ "twemoji_1f9d1-1f3fc-200d-2764-fe0f-200d-1f48b-200d-1f9d1-1f3fd.svg": {
+  "lib": "twemoji",
+  "src": "src/twemoji/assets/svg/1f9d1-1f3fc-200d-2764-fe0f-200d-1f48b-200d-1f9d1-1f3fd.svg",
+  "n_layers": 9,
+  "n_targets": 4,
+  "ambiguous": [
+   false,
+   false,
+   false,
+   false
+  ]
+ },
+ "twemoji_1f993.svg": {
+  "lib": "twemoji",
+  "src": "src/twemoji/assets/svg/1f993.svg",
+  "n_layers": 11,
+  "n_targets": 5,
+  "ambiguous": [
+   true,
+   true,
+   true,
+   true,
+   true
+  ]
+ },
+ "twemoji_1faf5-1f3ff.svg": {
+  "lib": "twemoji",
+  "src": "src/twemoji/assets/svg/1faf5-1f3ff.svg",
+  "n_layers": 2,
+  "n_targets": 1,
+  "ambiguous": [
+   false
+  ]
+ },
+ "twemoji_1f9cd-1f3fc.svg": {
+  "lib": "twemoji",
+  "src": "src/twemoji/assets/svg/1f9cd-1f3fc.svg",
+  "n_layers": 10,
+  "n_targets": 5,
+  "ambiguous": [
+   false,
+   false,
+   false,
+   true,
+   true
+  ]
+ },
+ "twemoji_1f37e.svg": {
+  "lib": "twemoji",
+  "src": "src/twemoji/assets/svg/1f37e.svg",
+  "n_layers": 11,
+  "n_targets": 5,
+  "ambiguous": [
+   false,
+   false,
+   false,
+   false,
+   false
+  ]
+ },
+ "twemoji_2198.svg": {
+  "lib": "twemoji",
+  "src": "src/twemoji/assets/svg/2198.svg",
+  "n_layers": 3,
+  "n_targets": 2,
+  "ambiguous": [
+   false,
+   true
+  ]
+ },
+ "twemoji_1f689.svg": {
+  "lib": "twemoji",
+  "src": "src/twemoji/assets/svg/1f689.svg",
+  "n_layers": 20,
+  "n_targets": 13,
+  "ambiguous": [
+   false,
+   true,
+   false,
+   true,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false
+  ]
+ },
+ "twemoji_1f487-1f3fb-200d-2640-fe0f.svg": {
+  "lib": "twemoji",
+  "src": "src/twemoji/assets/svg/1f487-1f3fb-200d-2640-fe0f.svg",
+  "n_layers": 12,
+  "n_targets": 5,
+  "ambiguous": [
+   true,
+   false,
+   false,
+   false,
+   true
+  ]
+ },
+ "twemoji_270d.svg": {
+  "lib": "twemoji",
+  "src": "src/twemoji/assets/svg/270d.svg",
+  "n_layers": 12,
+  "n_targets": 11,
+  "ambiguous": [
+   true,
+   false,
+   true,
+   false,
+   true,
+   false,
+   true,
+   true,
+   true,
+   false,
+   true
+  ]
+ },
+ "twemoji_1f92c.svg": {
+  "lib": "twemoji",
+  "src": "src/twemoji/assets/svg/1f92c.svg",
+  "n_layers": 4,
+  "n_targets": 3,
+  "ambiguous": [
+   false,
+   false,
+   false
+  ]
+ },
+ "twemoji_1f44d-1f3fc.svg": {
+  "lib": "twemoji",
+  "src": "src/twemoji/assets/svg/1f44d-1f3fc.svg",
+  "n_layers": 2,
+  "n_targets": 1,
+  "ambiguous": [
+   false
+  ]
+ },
+ "twemoji_1f91a-1f3ff.svg": {
+  "lib": "twemoji",
+  "src": "src/twemoji/assets/svg/1f91a-1f3ff.svg",
+  "n_layers": 2,
+  "n_targets": 1,
+  "ambiguous": [
+   false
+  ]
+ },
+ "twemoji_1f469-1f3fd-200d-1f3ed.svg": {
+  "lib": "twemoji",
+  "src": "src/twemoji/assets/svg/1f469-1f3fd-200d-1f3ed.svg",
+  "n_layers": 25,
+  "n_targets": 17,
+  "ambiguous": [
+   false,
+   false,
+   true,
+   true,
+   false,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   false,
+   false,
+   false
+  ]
+ },
+ "twemoji_1faaf.svg": {
+  "lib": "twemoji",
+  "src": "src/twemoji/assets/svg/1faaf.svg",
+  "n_layers": 2,
+  "n_targets": 1,
+  "ambiguous": [
+   false
+  ]
+ },
+ "twemoji_1f35e.svg": {
+  "lib": "twemoji",
+  "src": "src/twemoji/assets/svg/1f35e.svg",
+  "n_layers": 3,
+  "n_targets": 1,
+  "ambiguous": [
+   false
+  ]
+ },
+ "twemoji_1fa74.svg": {
+  "lib": "twemoji",
+  "src": "src/twemoji/assets/svg/1fa74.svg",
+  "n_layers": 5,
+  "n_targets": 4,
+  "ambiguous": [
+   false,
+   false,
+   true,
+   false
+  ]
+ },
+ "twemoji_1f376.svg": {
+  "lib": "twemoji",
+  "src": "src/twemoji/assets/svg/1f376.svg",
+  "n_layers": 13,
+  "n_targets": 9,
+  "ambiguous": [
+   false,
+   false,
+   false,
+   false,
+   true,
+   true,
+   true,
+   true,
+   true
+  ]
+ },
+ "twemoji_1f17e.svg": {
+  "lib": "twemoji",
+  "src": "src/twemoji/assets/svg/1f17e.svg",
+  "n_layers": 2,
+  "n_targets": 1,
+  "ambiguous": [
+   false
+  ]
+ },
+ "twemoji_1fab9.svg": {
+  "lib": "twemoji",
+  "src": "src/twemoji/assets/svg/1fab9.svg",
+  "n_layers": 12,
+  "n_targets": 8,
+  "ambiguous": [
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false
+  ]
+ },
+ "twemoji_1f62a.svg": {
+  "lib": "twemoji",
+  "src": "src/twemoji/assets/svg/1f62a.svg",
+  "n_layers": 3,
+  "n_targets": 1,
+  "ambiguous": [
+   false
+  ]
+ },
+ "twemoji_1f649.svg": {
+  "lib": "twemoji",
+  "src": "src/twemoji/assets/svg/1f649.svg",
+  "n_layers": 16,
+  "n_targets": 6,
+  "ambiguous": [
+   true,
+   false,
+   true,
+   false,
+   true,
+   false
+  ]
+ },
+ "twemoji_1f468-1f3fd-200d-2764-fe0f-200d-1f48b-200d-1f468-1f3fe.svg": {
+  "lib": "twemoji",
+  "src": "src/twemoji/assets/svg/1f468-1f3fd-200d-2764-fe0f-200d-1f48b-200d-1f468-1f3fe.svg",
+  "n_layers": 9,
+  "n_targets": 4,
+  "ambiguous": [
+   false,
+   false,
+   false,
+   false
+  ]
+ },
+ "twemoji_1faf4-1f3fc.svg": {
+  "lib": "twemoji",
+  "src": "src/twemoji/assets/svg/1faf4-1f3fc.svg",
+  "n_layers": 8,
+  "n_targets": 7,
+  "ambiguous": [
+   false,
+   true,
+   false,
+   true,
+   false,
+   true,
+   false
+  ]
+ },
+ "twemoji_1f9d1-1f3fc-200d-1f9b0.svg": {
+  "lib": "twemoji",
+  "src": "src/twemoji/assets/svg/1f9d1-1f3fc-200d-1f9b0.svg",
+  "n_layers": 4,
+  "n_targets": 2,
+  "ambiguous": [
+   false,
+   false
+  ]
+ },
+ "twemoji_1f469-1f3ff-200d-1f3eb.svg": {
+  "lib": "twemoji",
+  "src": "src/twemoji/assets/svg/1f469-1f3ff-200d-1f3eb.svg",
+  "n_layers": 19,
+  "n_targets": 10,
+  "ambiguous": [
+   false,
+   false,
+   false,
+   true,
+   true,
+   false,
+   true,
+   true,
+   true,
+   true
+  ]
+ },
+ "twemoji_1faf2-1f3fb.svg": {
+  "lib": "twemoji",
+  "src": "src/twemoji/assets/svg/1faf2-1f3fb.svg",
+  "n_layers": 3,
+  "n_targets": 1,
+  "ambiguous": [
+   false
+  ]
+ },
+ "twemoji_1f469-1f3fe-200d-2764-fe0f-200d-1f48b-200d-1f469-1f3fe.svg": {
+  "lib": "twemoji",
+  "src": "src/twemoji/assets/svg/1f469-1f3fe-200d-2764-fe0f-200d-1f48b-200d-1f469-1f3fe.svg",
+  "n_layers": 9,
+  "n_targets": 4,
+  "ambiguous": [
+   true,
+   false,
+   true,
+   false
+  ]
+ },
+ "twemoji_1f9e3.svg": {
+  "lib": "twemoji",
+  "src": "src/twemoji/assets/svg/1f9e3.svg",
+  "n_layers": 7,
+  "n_targets": 4,
+  "ambiguous": [
+   true,
+   true,
+   true,
+   false
+  ]
+ },
+ "twemoji_1f469-1f3ff-200d-1f4bc.svg": {
+  "lib": "twemoji",
+  "src": "src/twemoji/assets/svg/1f469-1f3ff-200d-1f4bc.svg",
+  "n_layers": 16,
+  "n_targets": 9,
+  "ambiguous": [
+   false,
+   true,
+   false,
+   true,
+   true,
+   true,
+   false,
+   true,
+   true
+  ]
+ },
+ "twemoji_1f1e8-1f1fa.svg": {
+  "lib": "twemoji",
+  "src": "src/twemoji/assets/svg/1f1e8-1f1fa.svg",
+  "n_layers": 4,
+  "n_targets": 2,
+  "ambiguous": [
+   false,
+   false
+  ]
+ },
+ "twemoji_1f468-1f3fb-200d-2764-fe0f-200d-1f48b-200d-1f468-1f3fe.svg": {
+  "lib": "twemoji",
+  "src": "src/twemoji/assets/svg/1f468-1f3fb-200d-2764-fe0f-200d-1f48b-200d-1f468-1f3fe.svg",
+  "n_layers": 9,
+  "n_targets": 4,
+  "ambiguous": [
+   false,
+   false,
+   false,
+   false
+  ]
+ },
+ "twemoji_1f935-1f3fd.svg": {
+  "lib": "twemoji",
+  "src": "src/twemoji/assets/svg/1f935-1f3fd.svg",
+  "n_layers": 16,
+  "n_targets": 11,
+  "ambiguous": [
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   true,
+   false,
+   false,
+   false,
+   true
+  ]
+ },
+ "twemoji_1f9b9-1f3ff-200d-2642-fe0f.svg": {
+  "lib": "twemoji",
+  "src": "src/twemoji/assets/svg/1f9b9-1f3ff-200d-2642-fe0f.svg",
+  "n_layers": 13,
+  "n_targets": 7,
+  "ambiguous": [
+   false,
+   true,
+   false,
+   true,
+   true,
+   false,
+   false
+  ]
+ },
+ "twemoji_1f487-1f3fc-200d-2642-fe0f.svg": {
+  "lib": "twemoji",
+  "src": "src/twemoji/assets/svg/1f487-1f3fc-200d-2642-fe0f.svg",
+  "n_layers": 11,
+  "n_targets": 5,
+  "ambiguous": [
+   true,
+   false,
+   false,
+   false,
+   true
+  ]
+ },
+ "fxemoji_u1F4A5-collision.svg": {
+  "lib": "fxemoji",
+  "src": "src/fxemoji/svgs/FirefoxEmoji/u1F4A5-collision.svg",
+  "n_layers": 3,
+  "n_targets": 1,
+  "ambiguous": [
+   false
+  ]
+ },
+ "fxemoji_italianflag.svg": {
+  "lib": "fxemoji",
+  "src": "src/fxemoji/svgs/FirefoxEmoji/italianflag.svg",
+  "n_layers": 3,
+  "n_targets": 1,
+  "ambiguous": [
+   false
+  ]
+ },
+ "fxemoji_u1F349-watermelon.svg": {
+  "lib": "fxemoji",
+  "src": "src/fxemoji/svgs/FirefoxEmoji/u1F349-watermelon.svg",
+  "n_layers": 4,
+  "n_targets": 3,
+  "ambiguous": [
+   false,
+   false,
+   false
+  ]
+ },
+ "fxemoji_u1F41F-fish.svg": {
+  "lib": "fxemoji",
+  "src": "src/fxemoji/svgs/FirefoxEmoji/u1F41F-fish.svg",
+  "n_layers": 4,
+  "n_targets": 2,
+  "ambiguous": [
+   false,
+   false
+  ]
+ },
+ "fxemoji_u2611-ballotboxwithcheck.svg": {
+  "lib": "fxemoji",
+  "src": "src/fxemoji/svgs/FirefoxEmoji/u2611-ballotboxwithcheck.svg",
+  "n_layers": 4,
+  "n_targets": 1,
+  "ambiguous": [
+   true
+  ]
+ },
+ "fxemoji_u1F348-melon.svg": {
+  "lib": "fxemoji",
+  "src": "src/fxemoji/svgs/FirefoxEmoji/u1F348-melon.svg",
+  "n_layers": 5,
+  "n_targets": 4,
+  "ambiguous": [
+   false,
+   false,
+   false,
+   false
+  ]
+ },
+ "fxemoji_u1F47B-ghost.svg": {
+  "lib": "fxemoji",
+  "src": "src/fxemoji/svgs/FirefoxEmoji/u1F47B-ghost.svg",
+  "n_layers": 5,
+  "n_targets": 4,
+  "ambiguous": [
+   false,
+   false,
+   true,
+   false
+  ]
+ },
+ "fxemoji_u1F476-baby.svg": {
+  "lib": "fxemoji",
+  "src": "src/fxemoji/svgs/FirefoxEmoji/u1F476-baby.svg",
+  "n_layers": 9,
+  "n_targets": 2,
+  "ambiguous": [
+   false,
+   false
+  ]
+ },
+ "fxemoji_u2712-blacknib.svg": {
+  "lib": "fxemoji",
+  "src": "src/fxemoji/svgs/FirefoxEmoji/u2712-blacknib.svg",
+  "n_layers": 5,
+  "n_targets": 3,
+  "ambiguous": [
+   false,
+   false,
+   false
+  ]
+ },
+ "fxemoji_u26C5-sunbehindcloud.svg": {
+  "lib": "fxemoji",
+  "src": "src/fxemoji/svgs/FirefoxEmoji/u26C5-sunbehindcloud.svg",
+  "n_layers": 2,
+  "n_targets": 1,
+  "ambiguous": [
+   false
+  ]
+ },
+ "fxemoji_u1F5C8-note.svg": {
+  "lib": "fxemoji",
+  "src": "src/fxemoji/svgs/FirefoxEmoji/u1F5C8-note.svg",
+  "n_layers": 3,
+  "n_targets": 1,
+  "ambiguous": [
+   false
+  ]
+ },
+ "fxemoji_u2197-northeastarrow.svg": {
+  "lib": "fxemoji",
+  "src": "src/fxemoji/svgs/FirefoxEmoji/u2197-northeastarrow.svg",
+  "n_layers": 3,
+  "n_targets": 1,
+  "ambiguous": [
+   false
+  ]
+ },
+ "fxemoji_u1F6B0-potablewatersystem.svg": {
+  "lib": "fxemoji",
+  "src": "src/fxemoji/svgs/FirefoxEmoji/u1F6B0-potablewatersystem.svg",
+  "n_layers": 3,
+  "n_targets": 1,
+  "ambiguous": [
+   false
+  ]
+ },
+ "fxemoji_u1F309-bridgeatnight.svg": {
+  "lib": "fxemoji",
+  "src": "src/fxemoji/svgs/FirefoxEmoji/u1F309-bridgeatnight.svg",
+  "n_layers": 5,
+  "n_targets": 1,
+  "ambiguous": [
+   false
+  ]
+ },
+ "fxemoji_u1F507-speakercancellation.svg": {
+  "lib": "fxemoji",
+  "src": "src/fxemoji/svgs/FirefoxEmoji/u1F507-speakercancellation.svg",
+  "n_layers": 3,
+  "n_targets": 2,
+  "ambiguous": [
+   false,
+   false
+  ]
+ },
+ "fxemoji_u1F698-oncomingautomobile.svg": {
+  "lib": "fxemoji",
+  "src": "src/fxemoji/svgs/FirefoxEmoji/u1F698-oncomingautomobile.svg",
+  "n_layers": 12,
+  "n_targets": 7,
+  "ambiguous": [
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false
+  ]
+ },
+ "fxemoji_u1F30C-milkyway.svg": {
+  "lib": "fxemoji",
+  "src": "src/fxemoji/svgs/FirefoxEmoji/u1F30C-milkyway.svg",
+  "n_layers": 7,
+  "n_targets": 2,
+  "ambiguous": [
+   false,
+   false
+  ]
+ },
+ "fxemoji_u1F385-fatherchristmas.svg": {
+  "lib": "fxemoji",
+  "src": "src/fxemoji/svgs/FirefoxEmoji/u1F385-fatherchristmas.svg",
+  "n_layers": 9,
+  "n_targets": 5,
+  "ambiguous": [
+   false,
+   false,
+   false,
+   false,
+   false
+  ]
+ },
+ "fxemoji_u1F357-poultryleg.svg": {
+  "lib": "fxemoji",
+  "src": "src/fxemoji/svgs/FirefoxEmoji/u1F357-poultryleg.svg",
+  "n_layers": 2,
+  "n_targets": 1,
+  "ambiguous": [
+   false
+  ]
+ },
+ "fxemoji_u1F422-turtle.svg": {
+  "lib": "fxemoji",
+  "src": "src/fxemoji/svgs/FirefoxEmoji/u1F422-turtle.svg",
+  "n_layers": 4,
+  "n_targets": 2,
+  "ambiguous": [
+   false,
+   false
+  ]
+ },
+ "fxemoji_u1F699-recreationalvehicle.svg": {
+  "lib": "fxemoji",
+  "src": "src/fxemoji/svgs/FirefoxEmoji/u1F699-recreationalvehicle.svg",
+  "n_layers": 9,
+  "n_targets": 5,
+  "ambiguous": [
+   true,
+   false,
+   false,
+   false,
+   false
+  ]
+ },
+ "fxemoji_u1F6C5-leftluggage.svg": {
+  "lib": "fxemoji",
+  "src": "src/fxemoji/svgs/FirefoxEmoji/u1F6C5-leftluggage.svg",
+  "n_layers": 8,
+  "n_targets": 2,
+  "ambiguous": [
+   true,
+   false
+  ]
+ },
+ "fxemoji_u1F38C-crossedflags.svg": {
+  "lib": "fxemoji",
+  "src": "src/fxemoji/svgs/FirefoxEmoji/u1F38C-crossedflags.svg",
+  "n_layers": 3,
+  "n_targets": 1,
+  "ambiguous": [
+   false
+  ]
+ },
+ "fxemoji_u1F690-minibus.svg": {
+  "lib": "fxemoji",
+  "src": "src/fxemoji/svgs/FirefoxEmoji/u1F690-minibus.svg",
+  "n_layers": 8,
+  "n_targets": 4,
+  "ambiguous": [
+   false,
+   false,
+   false,
+   false
+  ]
+ },
+ "fxemoji_u1F4E4-outbox.svg": {
+  "lib": "fxemoji",
+  "src": "src/fxemoji/svgs/FirefoxEmoji/u1F4E4-outbox.svg",
+  "n_layers": 4,
+  "n_targets": 1,
+  "ambiguous": [
+   false
+  ]
+ },
+ "fxemoji_u1F441-eye.svg": {
+  "lib": "fxemoji",
+  "src": "src/fxemoji/svgs/FirefoxEmoji/u1F441-eye.svg",
+  "n_layers": 5,
+  "n_targets": 4,
+  "ambiguous": [
+   false,
+   false,
+   false,
+   false
+  ]
+ },
+ "fxemoji_u1F58A-lowerleftpen.svg": {
+  "lib": "fxemoji",
+  "src": "src/fxemoji/svgs/FirefoxEmoji/u1F58A-lowerleftpen.svg",
+  "n_layers": 4,
+  "n_targets": 3,
+  "ambiguous": [
+   false,
+   false,
+   false
+  ]
+ },
+ "fxemoji_u1F21A-CJKunifiedideograph_i.svg": {
+  "lib": "fxemoji",
+  "src": "src/fxemoji/svgs/FirefoxEmoji/u1F21A-CJKunifiedideograph_i.svg",
+  "n_layers": 7,
+  "n_targets": 1,
+  "ambiguous": [
+   false
+  ]
+ },
+ "fxemoji_u1F556-clock7oclock.svg": {
+  "lib": "fxemoji",
+  "src": "src/fxemoji/svgs/FirefoxEmoji/u1F556-clock7oclock.svg",
+  "n_layers": 4,
+  "n_targets": 2,
+  "ambiguous": [
+   false,
+   false
+  ]
+ },
+ "fxemoji_u1F685-highspeedtrainbulletnose.svg": {
+  "lib": "fxemoji",
+  "src": "src/fxemoji/svgs/FirefoxEmoji/u1F685-highspeedtrainbulletnose.svg",
+  "n_layers": 10,
+  "n_targets": 5,
+  "ambiguous": [
+   false,
+   false,
+   false,
+   false,
+   false
+  ]
+ },
+ "fxemoji_unitedstatesflag.svg": {
+  "lib": "fxemoji",
+  "src": "src/fxemoji/svgs/FirefoxEmoji/unitedstatesflag.svg",
+  "n_layers": 4,
+  "n_targets": 3,
+  "ambiguous": [
+   false,
+   false,
+   false
+  ]
+ },
+ "fxemoji_u1F45E-mensshoe.svg": {
+  "lib": "fxemoji",
+  "src": "src/fxemoji/svgs/FirefoxEmoji/u1F45E-mensshoe.svg",
+  "n_layers": 8,
+  "n_targets": 1,
+  "ambiguous": [
+   false
+  ]
+ },
+ "fxemoji_u1F62C-grimacing.svg": {
+  "lib": "fxemoji",
+  "src": "src/fxemoji/svgs/FirefoxEmoji/u1F62C-grimacing.svg",
+  "n_layers": 9,
+  "n_targets": 2,
+  "ambiguous": [
+   false,
+   false
+  ]
+ },
+ "fxemoji_u1F3B1-billiards.svg": {
+  "lib": "fxemoji",
+  "src": "src/fxemoji/svgs/FirefoxEmoji/u1F3B1-billiards.svg",
+  "n_layers": 4,
+  "n_targets": 2,
+  "ambiguous": [
+   false,
+   false
+  ]
+ },
+ "fxemoji_u1F55C-clock1thirty.svg": {
+  "lib": "fxemoji",
+  "src": "src/fxemoji/svgs/FirefoxEmoji/u1F55C-clock1thirty.svg",
+  "n_layers": 4,
+  "n_targets": 2,
+  "ambiguous": [
+   false,
+   false
+  ]
+ },
+ "fxemoji_u1F37D-forkknife.svg": {
+  "lib": "fxemoji",
+  "src": "src/fxemoji/svgs/FirefoxEmoji/u1F37D-forkknife.svg",
+  "n_layers": 4,
+  "n_targets": 1,
+  "ambiguous": [
+   false
+  ]
+ },
+ "fxemoji_u1F57E-whitetouchtonephone.svg": {
+  "lib": "fxemoji",
+  "src": "src/fxemoji/svgs/FirefoxEmoji/u1F57E-whitetouchtonephone.svg",
+  "n_layers": 3,
+  "n_targets": 2,
+  "ambiguous": [
+   false,
+   false
+  ]
+ },
+ "fxemoji_u1F50C-electricplug.svg": {
+  "lib": "fxemoji",
+  "src": "src/fxemoji/svgs/FirefoxEmoji/u1F50C-electricplug.svg",
+  "n_layers": 2,
+  "n_targets": 1,
+  "ambiguous": [
+   false
+  ]
+ },
+ "fxemoji_u1F5E1-daggerknife.svg": {
+  "lib": "fxemoji",
+  "src": "src/fxemoji/svgs/FirefoxEmoji/u1F5E1-daggerknife.svg",
+  "n_layers": 3,
+  "n_targets": 1,
+  "ambiguous": [
+   false
+  ]
+ },
+ "fxemoji_u1F5BE-framewithx.svg": {
+  "lib": "fxemoji",
+  "src": "src/fxemoji/svgs/FirefoxEmoji/u1F5BE-framewithx.svg",
+  "n_layers": 4,
+  "n_targets": 3,
+  "ambiguous": [
+   false,
+   false,
+   false
+  ]
+ },
+ "fxemoji_u270A-raisedfist.svg": {
+  "lib": "fxemoji",
+  "src": "src/fxemoji/svgs/FirefoxEmoji/u270A-raisedfist.svg",
+  "n_layers": 3,
+  "n_targets": 1,
+  "ambiguous": [
+   false
+  ]
+ },
+ "fxemoji_u1F6AD-nosmokingsymbol.svg": {
+  "lib": "fxemoji",
+  "src": "src/fxemoji/svgs/FirefoxEmoji/u1F6AD-nosmokingsymbol.svg",
+  "n_layers": 3,
+  "n_targets": 1,
+  "ambiguous": [
+   false
+  ]
+ },
+ "fxemoji_u1F4D8-bluebook.svg": {
+  "lib": "fxemoji",
+  "src": "src/fxemoji/svgs/FirefoxEmoji/u1F4D8-bluebook.svg",
+  "n_layers": 4,
+  "n_targets": 3,
+  "ambiguous": [
+   false,
+   false,
+   false
+  ]
+ },
+ "fxemoji_u2648-aries.svg": {
+  "lib": "fxemoji",
+  "src": "src/fxemoji/svgs/FirefoxEmoji/u2648-aries.svg",
+  "n_layers": 3,
+  "n_targets": 1,
+  "ambiguous": [
+   false
+  ]
+ },
+ "fxemoji_u1F483-dancer.svg": {
+  "lib": "fxemoji",
+  "src": "src/fxemoji/svgs/FirefoxEmoji/u1F483-dancer.svg",
+  "n_layers": 9,
+  "n_targets": 1,
+  "ambiguous": [
+   false
+  ]
+ },
+ "fxemoji_u1F30A-wave.svg": {
+  "lib": "fxemoji",
+  "src": "src/fxemoji/svgs/FirefoxEmoji/u1F30A-wave.svg",
+  "n_layers": 2,
+  "n_targets": 1,
+  "ambiguous": [
+   false
+  ]
+ },
+ "fxemoji_u1F53C-uppointingsmallredtrisngle.svg": {
+  "lib": "fxemoji",
+  "src": "src/fxemoji/svgs/FirefoxEmoji/u1F53C-uppointingsmallredtrisngle.svg",
+  "n_layers": 3,
+  "n_targets": 1,
+  "ambiguous": [
+   false
+  ]
+ },
+ "fxemoji_u1F344-mushroom.svg": {
+  "lib": "fxemoji",
+  "src": "src/fxemoji/svgs/FirefoxEmoji/u1F344-mushroom.svg",
+  "n_layers": 3,
+  "n_targets": 2,
+  "ambiguous": [
+   false,
+   false
+  ]
+ },
+ "fxemoji_u1F569-speakerwith1soundwave.svg": {
+  "lib": "fxemoji",
+  "src": "src/fxemoji/svgs/FirefoxEmoji/u1F569-speakerwith1soundwave.svg",
+  "n_layers": 3,
+  "n_targets": 1,
+  "ambiguous": [
+   false
+  ]
+ },
+ "fxemoji_u1F451-crown.svg": {
+  "lib": "fxemoji",
+  "src": "src/fxemoji/svgs/FirefoxEmoji/u1F451-crown.svg",
+  "n_layers": 3,
+  "n_targets": 1,
+  "ambiguous": [
+   false
+  ]
+ },
+ "fxemoji_u1F433-spurtingwhale.svg": {
+  "lib": "fxemoji",
+  "src": "src/fxemoji/svgs/FirefoxEmoji/u1F433-spurtingwhale.svg",
+  "n_layers": 5,
+  "n_targets": 1,
+  "ambiguous": [
+   false
+  ]
+ },
+ "fxemoji_u1F475-gma.svg": {
+  "lib": "fxemoji",
+  "src": "src/fxemoji/svgs/FirefoxEmoji/u1F475-gma.svg",
+  "n_layers": 9,
+  "n_targets": 3,
+  "ambiguous": [
+   false,
+   false,
+   false
+  ]
+ },
+ "fxemoji_u1F69D-monorail.svg": {
+  "lib": "fxemoji",
+  "src": "src/fxemoji/svgs/FirefoxEmoji/u1F69D-monorail.svg",
+  "n_layers": 10,
+  "n_targets": 6,
+  "ambiguous": [
+   false,
+   false,
+   false,
+   false,
+   false,
+   false
+  ]
+ },
+ "fxemoji_u1F59F-sidewaysdownpointingindex.svg": {
+  "lib": "fxemoji",
+  "src": "src/fxemoji/svgs/FirefoxEmoji/u1F59F-sidewaysdownpointingindex.svg",
+  "n_layers": 2,
+  "n_targets": 1,
+  "ambiguous": [
+   false
+  ]
+ },
+ "fxemoji_u1F5AC-softshellfloppy.svg": {
+  "lib": "fxemoji",
+  "src": "src/fxemoji/svgs/FirefoxEmoji/u1F5AC-softshellfloppy.svg",
+  "n_layers": 4,
+  "n_targets": 2,
+  "ambiguous": [
+   false,
+   false
+  ]
+ },
+ "fxemoji_u1F36E-custard.svg": {
+  "lib": "fxemoji",
+  "src": "src/fxemoji/svgs/FirefoxEmoji/u1F36E-custard.svg",
+  "n_layers": 7,
+  "n_targets": 6,
+  "ambiguous": [
+   false,
+   false,
+   false,
+   false,
+   false,
+   false
+  ]
+ },
+ "fxemoji_u1F36A-cookie.svg": {
+  "lib": "fxemoji",
+  "src": "src/fxemoji/svgs/FirefoxEmoji/u1F36A-cookie.svg",
+  "n_layers": 3,
+  "n_targets": 1,
+  "ambiguous": [
+   false
+  ]
+ },
+ "fxemoji_u1F585-flyingenvelope.svg": {
+  "lib": "fxemoji",
+  "src": "src/fxemoji/svgs/FirefoxEmoji/u1F585-flyingenvelope.svg",
+  "n_layers": 4,
+  "n_targets": 2,
+  "ambiguous": [
+   false,
+   false
+  ]
+ },
+ "fxemoji_u1F4C0-dvd.svg": {
+  "lib": "fxemoji",
+  "src": "src/fxemoji/svgs/FirefoxEmoji/u1F4C0-dvd.svg",
+  "n_layers": 6,
+  "n_targets": 3,
+  "ambiguous": [
+   false,
+   false,
+   false
+  ]
+ },
+ "fxemoji_u1F552-clock3oclock.svg": {
+  "lib": "fxemoji",
+  "src": "src/fxemoji/svgs/FirefoxEmoji/u1F552-clock3oclock.svg",
+  "n_layers": 4,
+  "n_targets": 2,
+  "ambiguous": [
+   false,
+   false
+  ]
+ },
+ "fxemoji_u1F22F-CJKunifiedideograph_a.svg": {
+  "lib": "fxemoji",
+  "src": "src/fxemoji/svgs/FirefoxEmoji/u1F22F-CJKunifiedideograph_a.svg",
+  "n_layers": 5,
+  "n_targets": 1,
+  "ambiguous": [
+   false
+  ]
+ },
+ "emojione_1f1ee-1f1f6.svg": {
+  "lib": "emojione",
+  "src": "src/emojione/assets/svg/1f1ee-1f1f6.svg",
+  "n_layers": 10,
+  "n_targets": 1,
+  "ambiguous": [
+   false
+  ]
+ },
+ "emojione_270b-1f3fd.svg": {
+  "lib": "emojione",
+  "src": "src/emojione/assets/svg/270b-1f3fd.svg",
+  "n_layers": 11,
+  "n_targets": 6,
+  "ambiguous": [
+   true,
+   true,
+   true,
+   true,
+   true,
+   true
+  ]
+ },
+ "emojione_1f44d-1f3fc.svg": {
+  "lib": "emojione",
+  "src": "src/emojione/assets/svg/1f44d-1f3fc.svg",
+  "n_layers": 10,
+  "n_targets": 5,
+  "ambiguous": [
+   true,
+   true,
+   true,
+   true,
+   true
+  ]
+ },
+ "emojione_1f1ea-1f1f7.svg": {
+  "lib": "emojione",
+  "src": "src/emojione/assets/svg/1f1ea-1f1f7.svg",
+  "n_layers": 11,
+  "n_targets": 4,
+  "ambiguous": [
+   false,
+   false,
+   false,
+   true
+  ]
+ },
+ "emojione_1f443-1f3fc.svg": {
+  "lib": "emojione",
+  "src": "src/emojione/assets/svg/1f443-1f3fc.svg",
+  "n_layers": 8,
+  "n_targets": 5,
+  "ambiguous": [
+   true,
+   true,
+   true,
+   true,
+   true
+  ]
+ },
+ "emojione_262f.svg": {
+  "lib": "emojione",
+  "src": "src/emojione/assets/svg/262f.svg",
+  "n_layers": 4,
+  "n_targets": 2,
+  "ambiguous": [
+   false,
+   false
+  ]
+ },
+ "emojione_1f4dd.svg": {
+  "lib": "emojione",
+  "src": "src/emojione/assets/svg/1f4dd.svg",
+  "n_layers": 18,
+  "n_targets": 5,
+  "ambiguous": [
+   false,
+   false,
+   false,
+   false,
+   false
+  ]
+ },
+ "emojione_1f1f3.svg": {
+  "lib": "emojione",
+  "src": "src/emojione/assets/svg/1f1f3.svg",
+  "n_layers": 2,
+  "n_targets": 1,
+  "ambiguous": [
+   false
+  ]
+ },
+ "emojione_1f1f2-1f1fd.svg": {
+  "lib": "emojione",
+  "src": "src/emojione/assets/svg/1f1f2-1f1fd.svg",
+  "n_layers": 15,
+  "n_targets": 2,
+  "ambiguous": [
+   false,
+   false
+  ]
+ },
+ "emojione_1f57a-1f3fc.svg": {
+  "lib": "emojione",
+  "src": "src/emojione/assets/svg/1f57a-1f3fc.svg",
+  "n_layers": 24,
+  "n_targets": 11,
+  "ambiguous": [
+   false,
+   false,
+   true,
+   false,
+   true,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false
+  ]
+ },
+ "emojione_1f470-1f3fc.svg": {
+  "lib": "emojione",
+  "src": "src/emojione/assets/svg/1f470-1f3fc.svg",
+  "n_layers": 38,
+  "n_targets": 25,
+  "ambiguous": [
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   true,
+   false,
+   false,
+   false,
+   false,
+   true,
+   false
+  ]
+ },
+ "emojione_1f5c4.svg": {
+  "lib": "emojione",
+  "src": "src/emojione/assets/svg/1f5c4.svg",
+  "n_layers": 19,
+  "n_targets": 16,
+  "ambiguous": [
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false
+  ]
+ },
+ "emojione_1f91e-1f3ff.svg": {
+  "lib": "emojione",
+  "src": "src/emojione/assets/svg/1f91e-1f3ff.svg",
+  "n_layers": 16,
+  "n_targets": 14,
+  "ambiguous": [
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true
+  ]
+ },
+ "emojione_1f396.svg": {
+  "lib": "emojione",
+  "src": "src/emojione/assets/svg/1f396.svg",
+  "n_layers": 21,
+  "n_targets": 5,
+  "ambiguous": [
+   false,
+   true,
+   true,
+   false,
+   false
+  ]
+ },
+ "emojione_1f478.svg": {
+  "lib": "emojione",
+  "src": "src/emojione/assets/svg/1f478.svg",
+  "n_layers": 21,
+  "n_targets": 8,
+  "ambiguous": [
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false
+  ]
+ },
+ "emojione_1f1f8-1f1ef.svg": {
+  "lib": "emojione",
+  "src": "src/emojione/assets/svg/1f1f8-1f1ef.svg",
+  "n_layers": 10,
+  "n_targets": 5,
+  "ambiguous": [
+   true,
+   true,
+   true,
+   true,
+   true
+  ]
+ },
+ "emojione_1f596.svg": {
+  "lib": "emojione",
+  "src": "src/emojione/assets/svg/1f596.svg",
+  "n_layers": 11,
+  "n_targets": 6,
+  "ambiguous": [
+   true,
+   true,
+   true,
+   true,
+   true,
+   true
+  ]
+ },
+ "emojione_1f91c.svg": {
+  "lib": "emojione",
+  "src": "src/emojione/assets/svg/1f91c.svg",
+  "n_layers": 17,
+  "n_targets": 11,
+  "ambiguous": [
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true
+  ]
+ },
+ "emojione_274e.svg": {
+  "lib": "emojione",
+  "src": "src/emojione/assets/svg/274e.svg",
+  "n_layers": 2,
+  "n_targets": 1,
+  "ambiguous": [
+   false
+  ]
+ },
+ "emojione_1f1e7.svg": {
+  "lib": "emojione",
+  "src": "src/emojione/assets/svg/1f1e7.svg",
+  "n_layers": 2,
+  "n_targets": 1,
+  "ambiguous": [
+   false
+  ]
+ },
+ "emojione_1f39a.svg": {
+  "lib": "emojione",
+  "src": "src/emojione/assets/svg/1f39a.svg",
+  "n_layers": 9,
+  "n_targets": 2,
+  "ambiguous": [
+   false,
+   false
+  ]
+ },
+ "emojione_1f303.svg": {
+  "lib": "emojione",
+  "src": "src/emojione/assets/svg/1f303.svg",
+  "n_layers": 26,
+  "n_targets": 9,
+  "ambiguous": [
+   false,
+   true,
+   true,
+   false,
+   false,
+   false,
+   true,
+   true,
+   true
+  ]
+ },
+ "emojione_1f419.svg": {
+  "lib": "emojione",
+  "src": "src/emojione/assets/svg/1f419.svg",
+  "n_layers": 20,
+  "n_targets": 16,
+  "ambiguous": [
+   true,
+   false,
+   true,
+   false,
+   true,
+   false,
+   true,
+   true,
+   true,
+   false,
+   true,
+   false,
+   true,
+   false,
+   true,
+   true
+  ]
+ },
+ "emojione_1f467-1f3fd.svg": {
+  "lib": "emojione",
+  "src": "src/emojione/assets/svg/1f467-1f3fd.svg",
+  "n_layers": 10,
+  "n_targets": 6,
+  "ambiguous": [
+   false,
+   false,
+   false,
+   false,
+   false,
+   false
+  ]
+ },
+ "emojione_1f564.svg": {
+  "lib": "emojione",
+  "src": "src/emojione/assets/svg/1f564.svg",
+  "n_layers": 5,
+  "n_targets": 4,
+  "ambiguous": [
+   false,
+   true,
+   true,
+   true
+  ]
+ },
+ "emojione_1f329.svg": {
+  "lib": "emojione",
+  "src": "src/emojione/assets/svg/1f329.svg",
+  "n_layers": 3,
+  "n_targets": 2,
+  "ambiguous": [
+   false,
+   false
+  ]
+ },
+ "emojione_1f1ef.svg": {
+  "lib": "emojione",
+  "src": "src/emojione/assets/svg/1f1ef.svg",
+  "n_layers": 2,
+  "n_targets": 1,
+  "ambiguous": [
+   false
+  ]
+ },
+ "emojione_1f3a4.svg": {
+  "lib": "emojione",
+  "src": "src/emojione/assets/svg/1f3a4.svg",
+  "n_layers": 23,
+  "n_targets": 7,
+  "ambiguous": [
+   false,
+   false,
+   true,
+   false,
+   false,
+   false,
+   false
+  ]
+ },
+ "emojione_1f1e6-1f1f1.svg": {
+  "lib": "emojione",
+  "src": "src/emojione/assets/svg/1f1e6-1f1f1.svg",
+  "n_layers": 2,
+  "n_targets": 1,
+  "ambiguous": [
+   false
+  ]
+ },
+ "emojione_1f1f2-1f1f9.svg": {
+  "lib": "emojione",
+  "src": "src/emojione/assets/svg/1f1f2-1f1f9.svg",
+  "n_layers": 11,
+  "n_targets": 3,
+  "ambiguous": [
+   false,
+   false,
+   true
+  ]
+ },
+ "emojione_1f935-1f3fb.svg": {
+  "lib": "emojione",
+  "src": "src/emojione/assets/svg/1f935-1f3fb.svg",
+  "n_layers": 20,
+  "n_targets": 9,
+  "ambiguous": [
+   false,
+   true,
+   false,
+   true,
+   true,
+   true,
+   true,
+   false,
+   false
+  ]
+ },
+ "emojione_1f93e-1f3fb.svg": {
+  "lib": "emojione",
+  "src": "src/emojione/assets/svg/1f93e-1f3fb.svg",
+  "n_layers": 28,
+  "n_targets": 10,
+  "ambiguous": [
+   true,
+   false,
+   true,
+   false,
+   true,
+   false,
+   false,
+   false,
+   false,
+   false
+  ]
+ },
+ "emojione_1f1fd-1f1f0.svg": {
+  "lib": "emojione",
+  "src": "src/emojione/assets/svg/1f1fd-1f1f0.svg",
+  "n_layers": 8,
+  "n_targets": 1,
+  "ambiguous": [
+   false
+  ]
+ },
+ "emojione_2199.svg": {
+  "lib": "emojione",
+  "src": "src/emojione/assets/svg/2199.svg",
+  "n_layers": 2,
+  "n_targets": 1,
+  "ambiguous": [
+   false
+  ]
+ },
+ "emojione_1f337.svg": {
+  "lib": "emojione",
+  "src": "src/emojione/assets/svg/1f337.svg",
+  "n_layers": 6,
+  "n_targets": 4,
+  "ambiguous": [
+   false,
+   false,
+   false,
+   false
+  ]
+ },
+ "emojione_1f4ed.svg": {
+  "lib": "emojione",
+  "src": "src/emojione/assets/svg/1f4ed.svg",
+  "n_layers": 6,
+  "n_targets": 4,
+  "ambiguous": [
+   false,
+   false,
+   false,
+   false
+  ]
+ },
+ "emojione_1f64b-1f3fc.svg": {
+  "lib": "emojione",
+  "src": "src/emojione/assets/svg/1f64b-1f3fc.svg",
+  "n_layers": 15,
+  "n_targets": 8,
+  "ambiguous": [
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false
+  ]
+ },
+ "emojione_1f5b1.svg": {
+  "lib": "emojione",
+  "src": "src/emojione/assets/svg/1f5b1.svg",
+  "n_layers": 7,
+  "n_targets": 3,
+  "ambiguous": [
+   false,
+   false,
+   false
+  ]
+ },
+ "emojione_1f446-1f3fc.svg": {
+  "lib": "emojione",
+  "src": "src/emojione/assets/svg/1f446-1f3fc.svg",
+  "n_layers": 10,
+  "n_targets": 1,
+  "ambiguous": [
+   false
+  ]
+ },
+ "emojione_1f91e-1f3fe.svg": {
+  "lib": "emojione",
+  "src": "src/emojione/assets/svg/1f91e-1f3fe.svg",
+  "n_layers": 16,
+  "n_targets": 14,
+  "ambiguous": [
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true
+  ]
+ },
+ "emojione_1f44a-1f3fb.svg": {
+  "lib": "emojione",
+  "src": "src/emojione/assets/svg/1f44a-1f3fb.svg",
+  "n_layers": 2,
+  "n_targets": 1,
+  "ambiguous": [
+   false
+  ]
+ },
+ "emojione_1f481-1f3fc.svg": {
+  "lib": "emojione",
+  "src": "src/emojione/assets/svg/1f481-1f3fc.svg",
+  "n_layers": 16,
+  "n_targets": 9,
+  "ambiguous": [
+   false,
+   false,
+   true,
+   true,
+   false,
+   false,
+   false,
+   false,
+   false
+  ]
+ },
+ "fluent_pine_decoration_flat.svg": {
+  "lib": "fluent",
+  "src": "src/fluent/assets/Pine decoration/Flat/pine_decoration_flat.svg",
+  "n_layers": 15,
+  "n_targets": 7,
+  "ambiguous": [
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false
+  ]
+ },
+ "fluent_troll_flat.svg": {
+  "lib": "fluent",
+  "src": "src/fluent/assets/Troll/Flat/troll_flat.svg",
+  "n_layers": 24,
+  "n_targets": 7,
+  "ambiguous": [
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false
+  ]
+ },
+ "fluent_sparkle_flat.svg": {
+  "lib": "fluent",
+  "src": "src/fluent/assets/Sparkle/Flat/sparkle_flat.svg",
+  "n_layers": 2,
+  "n_targets": 1,
+  "ambiguous": [
+   false
+  ]
+ },
+ "fluent_bento_box_flat.svg": {
+  "lib": "fluent",
+  "src": "src/fluent/assets/Bento box/Flat/bento_box_flat.svg",
+  "n_layers": 16,
+  "n_targets": 4,
+  "ambiguous": [
+   false,
+   false,
+   false,
+   false
+  ]
+ },
+ "fluent_biohazard_flat.svg": {
+  "lib": "fluent",
+  "src": "src/fluent/assets/Biohazard/Flat/biohazard_flat.svg",
+  "n_layers": 5,
+  "n_targets": 1,
+  "ambiguous": [
+   false
+  ]
+ },
+ "fluent_rocket_flat.svg": {
+  "lib": "fluent",
+  "src": "src/fluent/assets/Rocket/Flat/rocket_flat.svg",
+  "n_layers": 7,
+  "n_targets": 5,
+  "ambiguous": [
+   false,
+   false,
+   false,
+   false,
+   false
+  ]
+ },
+ "fluent_boxing_glove_flat.svg": {
+  "lib": "fluent",
+  "src": "src/fluent/assets/Boxing glove/Flat/boxing_glove_flat.svg",
+  "n_layers": 4,
+  "n_targets": 2,
+  "ambiguous": [
+   false,
+   false
+  ]
+ },
+ "fluent_toilet_flat.svg": {
+  "lib": "fluent",
+  "src": "src/fluent/assets/Toilet/Flat/toilet_flat.svg",
+  "n_layers": 2,
+  "n_targets": 1,
+  "ambiguous": [
+   false
+  ]
+ },
+ "fluent_dotted_six-pointed_star_flat.svg": {
+  "lib": "fluent",
+  "src": "src/fluent/assets/Dotted six-pointed star/Flat/dotted_six-pointed_star_flat.svg",
+  "n_layers": 3,
+  "n_targets": 1,
+  "ambiguous": [
+   false
+  ]
+ },
+ "fluent_cooking_flat.svg": {
+  "lib": "fluent",
+  "src": "src/fluent/assets/Cooking/Flat/cooking_flat.svg",
+  "n_layers": 4,
+  "n_targets": 2,
+  "ambiguous": [
+   false,
+   false
+  ]
+ },
+ "fluent_fox_flat.svg": {
+  "lib": "fluent",
+  "src": "src/fluent/assets/Fox/Flat/fox_flat.svg",
+  "n_layers": 9,
+  "n_targets": 4,
+  "ambiguous": [
+   false,
+   false,
+   false,
+   false
+  ]
+ },
+ "fluent_full_moon_flat.svg": {
+  "lib": "fluent",
+  "src": "src/fluent/assets/Full moon/Flat/full_moon_flat.svg",
+  "n_layers": 7,
+  "n_targets": 1,
+  "ambiguous": [
+   false
+  ]
+ },
+ "fluent_dodo_flat.svg": {
+  "lib": "fluent",
+  "src": "src/fluent/assets/Dodo/Flat/dodo_flat.svg",
+  "n_layers": 9,
+  "n_targets": 5,
+  "ambiguous": [
+   false,
+   false,
+   false,
+   false,
+   false
+  ]
+ },
+ "fluent_pool_8_ball_flat.svg": {
+  "lib": "fluent",
+  "src": "src/fluent/assets/Pool 8 ball/Flat/pool_8_ball_flat.svg",
+  "n_layers": 3,
+  "n_targets": 2,
+  "ambiguous": [
+   false,
+   false
+  ]
+ },
+ "fluent_e-mail_flat.svg": {
+  "lib": "fluent",
+  "src": "src/fluent/assets/E-mail/Flat/e-mail_flat.svg",
+  "n_layers": 7,
+  "n_targets": 6,
+  "ambiguous": [
+   false,
+   false,
+   false,
+   false,
+   false,
+   false
+  ]
+ },
+ "fluent_knocked-out_face_flat.svg": {
+  "lib": "fluent",
+  "src": "src/fluent/assets/Knocked-out face/Flat/knocked-out_face_flat.svg",
+  "n_layers": 4,
+  "n_targets": 1,
+  "ambiguous": [
+   false
+  ]
+ },
+ "fluent_winking_face_with_tongue_flat.svg": {
+  "lib": "fluent",
+  "src": "src/fluent/assets/Winking face with tongue/Flat/winking_face_with_tongue_flat.svg",
+  "n_layers": 9,
+  "n_targets": 3,
+  "ambiguous": [
+   false,
+   false,
+   false
+  ]
+ },
+ "fluent_wind_chime_flat.svg": {
+  "lib": "fluent",
+  "src": "src/fluent/assets/Wind chime/Flat/wind_chime_flat.svg",
+  "n_layers": 10,
+  "n_targets": 2,
+  "ambiguous": [
+   false,
+   false
+  ]
+ },
+ "fluent_octopus_flat.svg": {
+  "lib": "fluent",
+  "src": "src/fluent/assets/Octopus/Flat/octopus_flat.svg",
+  "n_layers": 10,
+  "n_targets": 7,
+  "ambiguous": [
+   false,
+   false,
+   true,
+   true,
+   false,
+   false,
+   true
+  ]
+ },
+ "fluent_closed_book_flat.svg": {
+  "lib": "fluent",
+  "src": "src/fluent/assets/Closed book/Flat/closed_book_flat.svg",
+  "n_layers": 3,
+  "n_targets": 1,
+  "ambiguous": [
+   false
+  ]
+ },
+ "noto_emoji_u1f699.svg": {
+  "lib": "noto",
+  "src": "src/noto/2D/svg/emoji_u1f699.svg",
+  "n_layers": 17,
+  "n_targets": 10,
+  "ambiguous": [
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false
+  ]
+ },
+ "noto_emoji_u1f924.svg": {
+  "lib": "noto",
+  "src": "src/noto/2D/svg/emoji_u1f924.svg",
+  "n_layers": 9,
+  "n_targets": 4,
+  "ambiguous": [
+   false,
+   false,
+   false,
+   false
+  ]
+ }
+}

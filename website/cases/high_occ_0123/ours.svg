@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs><linearGradient id="grad1" gradientUnits="userSpaceOnUse" x1="126.0" y1="185.7" x2="131.0" y2="116.0"><stop offset="0" stop-color="#3a546c"/><stop offset="1" stop-color="#3d5e7a"/></linearGradient><linearGradient id="grad2" gradientUnits="userSpaceOnUse" x1="89.0" y1="183.8" x2="160.1" y2="266.1"><stop offset="0" stop-color="#395770"/><stop offset="1" stop-color="#3f617c"/></linearGradient><linearGradient id="grad3" gradientUnits="userSpaceOnUse" x1="60.0" y1="194.5" x2="194.0" y2="194.5"><stop offset="0" stop-color="#fdd96c"/><stop offset="1" stop-color="#ffe976"/></linearGradient><linearGradient id="grad4" gradientUnits="userSpaceOnUse" x1="100.4" y1="73.6" x2="115.4" y2="88.6"><stop offset="0.00" stop-color="#87adb7"/><stop offset="0.25" stop-color="#7eaeba"/><stop offset="0.50" stop-color="#a2cacf"/><stop offset="0.75" stop-color="#9bc6cd"/><stop offset="1.00" stop-color="#a7cbcc"/></linearGradient></defs>
+  <g id="canvas" data-role="stage"><rect x="0" y="0" width="256" height="256" fill="#ffffff"/></g>
+  <g id="object_1" data-role="object" data-object="object">
+    <path id="shape_0" d="M195.8 236 L195.9 205.5 L195.2 203.5 L196 152.5 L206.5 148.8 C211.5 146.8 223.7 137.1 226.7 132.6 L230.8 126.5 C231.5 125.5 231.9 124.2 231.2 123.1 L127.5 122.4 L126.5 122.5 L126.9 119.5 C126.9 119.2 122.3 112.4 126.5 110.9 L133.4 108.6 L143.5 102.1 L144.5 103 C145.2 103.2 149.9 101.6 150 101.5 C150.4 100.1 148.9 96.9 147.4 96.4 L128.6 89.7 C125.8 88.6 123.6 87.1 125.2 83.6 L129.5 73.8 L189.6 21.9 C193.8 18.2 187.5 17.5 191.7 16.7 L204.6 25.2 C229.1 41.4 250.2 77.9 254.1 106.5 L256 115.5 L256 140.5 L254.3 148.5 C246.6 186.3 229.1 215.9 195.8 236 Z" fill="#fa877a"/>
+    <path id="shape_1" d="M0 140.5 L0 115.5 L4.8 93.5 C17.2 49.7 52.8 14 97.5 3.8 L115.5 0 L140.5 0 C142.2 0 161.3 4.4 164.5 5.1 L106.7 69.2 L105.6 69.3 L95.9 41.9 C94.2 42.2 92 41.3 91.2 43.5 L83.9 64.5 C83.4 65.9 82.2 68.7 80.5 69 C75.6 70 46.4 49.6 52.4 62.4 L63.5 86.3 C62.6 87.8 61 89 59.4 89.6 L37.6 97.4 C35.1 98.3 36.4 99.9 35.9 102 L61.6 111.1 C61.3 111.9 63.7 112.8 63.1 114.6 L60.4 120.6 C60.8 121.3 62.8 120.7 61.6 122.6 L26.5 122.5 C18.2 126.4 45 147.4 49.4 149 L60.6 153 C60.2 171.9 60.5 191.1 60.5 209.5 L60.5 227.5 L60.5 236.9 L48.5 228.2 C25.1 210.2 8.9 183.2 2.8 154.5 C2.2 151.6 0 142.9 0 140.5 Z" fill="#fa877a"/>
+  </g>
+  <g id="object_2" data-role="object" data-object="object">
+    <path id="shape_2" d="M196 182.6 L61.5 182.4 L60.5 181.5 L60.5 152.5 C49.1 150.3 39.3 143.4 31.5 135 C29.6 132.9 20 122.6 27.5 122.6 L230.5 122.6 C231.3 123 231.2 124 231.8 124.6 L228.9 129.5 C223.5 139.1 206.5 151.1 195.4 152.5 L196 182.6 Z" fill="url(#grad1)"/>
+    <polygon points="196,237 179.3,246.1 154.5,253.9 139.4,256 116.9,256 98.6,253.1 76.5,245.9 60,236.4 60.1,208.5 62.5,207 196,207" id="shape_3" data-shape="polygon" fill="url(#grad2)"/>
+  </g>
+  <path id="shape_4" data-amodal="background_convex" d="M127.5 122.6 L60.3 122.6 C58.8 119 65.8 114.6 61.6 111.4 L35.3 102.1 C35.3 100.2 34.5 100.6 35.4 98.5 C37 94.6 65.8 91.4 62.6 84.5 L52.1 62.5 C50.5 59.2 52.6 56.5 55.5 57.9 L78.5 68.8 C79.6 69.3 80.9 68.9 82 68.8 L91.4 42.5 C92 40.6 94.7 41.2 96 41.6 L105.6 68.7 C106.6 69.1 107.6 68.5 108.5 68.7 L114.7 61.2 L127.5 74 C128 74.6 130.6 73.5 130.6 73.5 C130.7 75.2 123.5 83.3 125.4 88.3 L150.5 97.2 C153.4 98.2 153.4 101.8 150.5 102.8 L125.4 111.7 C123 115.5 128.7 119.3 127.5 122.6 Z M61.5 182.5 L195.1 182.7 L195.1 207.3 L61.5 207.5 C60.4 202.8 60.6 186 61.5 182.5 Z" fill="#fff9c8"/>
+  <rect x="60" y="182" width="136" height="26" id="shape_5" data-amodal="rectangle" data-shape="rect" fill="url(#grad3)"/>
+  <g id="object_3" data-role="object" data-object="object">
+    <polygon points="121,54.4 168.5,6.1 194.6,17.9 135.8,69.3" id="shape_6" data-shape="polygon" fill="#484e55"/>
+    <polygon points="119.2,55.6 163.8,5.6 172.2,7.1 128.9,54.5 131.5,59.7" id="shape_8" data-shape="polygon" fill="#343b41"/>
+  </g>
+  <g id="object_4" data-role="object" data-object="object">
+    <path id="shape_24" d="M82.4 108.8 L78.8 104.6 C78.4 103.5 78.4 100.4 79.3 99.5 L123.3 50.6 C124.4 48.8 124.9 51 124.3 51.5 L139.6 66.5 C128.9 77.7 117.2 86.9 105.5 97.2 L90.5 110.7 C87.6 112.1 84.5 111.2 82.4 108.8 Z" fill="url(#grad4)"/>
+  </g>
+  <g id="details_2" data-role="object" data-object="details">
+    <path id="shape_10" d="M195.8 207.8 L75.5 207.5 L195.2 207.2 L195.2 184.5 C195.4 183.5 194.5 182.6 193.5 182.8 L75.4 182.5 L195.8 182.2 L195.8 207.8 Z" fill="#a0a076"/>
+    <path id="shape_11" d="M128.5 122.6 C117.3 122.9 69.4 123.1 60.4 122.5 C63.7 121.5 125.3 121.5 128.6 122.5 L128.5 122.6 Z" fill="#9dc7cd"/>
+    <g id="details_2_detail" data-role="detail">
+      <path d="M127.5 122.7 L60.3 122.5 L126.5 122.1 Z" fill="#a4b0a3"/>
+      <path d="M195.5 207.9 L75.5 207.7 L76.5 207.1 C102.7 207 155.2 207 194.5 207 C194.7 199.5 195.1 189.8 195.1 184.5 C195.1 179.2 194.7 183.5 194.5 183 L193.5 182.9 C167.3 182.8 114.7 182.6 75.3 182.5 L195.5 182.1 L195.5 207.9 Z" fill="#9ea076"/>
+    </g>
+  </g>
+  <g id="object_5" data-role="object" data-object="object">
+    <path id="shape_12" d="M230.5 122.8 C210 122.7 144.6 123.2 128.4 122.5 C134.9 122 223.8 122 230.7 122.5 L230.5 122.8 Z" fill="#9f7377"/>
+    <path id="shape_13" d="M58.5 122.6 C51.1 122.9 31.9 123.1 25.3 122.5 C31.1 122 52.9 122 58.6 122.5 L58.5 122.6 Z" fill="#9f7377"/>
+    <path id="shape_14" d="M60.5 181.6 C60 176.9 60 158.1 60.5 153.4 C61.1 158.8 60.9 175.4 60.6 181.5 L60.5 181.6 Z" fill="#9f7377"/>
+    <path id="shape_15" d="M60.5 236.6 C60 231.9 60 213.1 60.5 208.4 C61.1 213.8 60.9 230.4 60.6 236.5 L60.5 236.6 Z" fill="#9f7377"/>
+  </g>
+</svg>
