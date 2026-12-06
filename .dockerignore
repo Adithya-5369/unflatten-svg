@@ -1,0 +1,14 @@
+.git
+**/__pycache__
+**/*.pyc
+venv
+.venv
+data
+docs
+configs
+checkpoints
+external
+website/_backup*
+deploy
+*.md
+!website/README.md
