@@ -326,7 +326,6 @@
     $("#t-build").addEventListener("click", build);
     $("#wipe").addEventListener("input", e => ab.style.setProperty("--wipe", `${e.target.value}%`));
     $("#copy-svg").addEventListener("click", e => copy(e.currentTarget, st.c.ours_svg));
-    $("#copy-bib").addEventListener("click", e => copy(e.currentTarget, $("#bib").textContent));
     // code tabs
     const tabs = $$('.tabs [role="tab"]');
     const show = t => tabs.forEach(x => { const on = x === t; x.setAttribute("aria-selected", String(on)); x.tabIndex = on ? 0 : -1; $("#" + x.getAttribute("aria-controls")).hidden = !on; });
@@ -367,8 +366,8 @@
       drop.classList.add("busy"); input.disabled = true;
       try {
         const r = await fetch(api(`vectorize?mode=${encodeURIComponent(mode)}`), { method: "POST", body: file });
-        const j = await r.json();
-        if (!r.ok) throw new Error(j.error || "The converter could not read this image.");
+        const j = await r.json().catch(() => ({}));   // hosts such as Vercel refuse big uploads with plain text
+        if (!r.ok) throw new Error(j.error || (file.size > 4.5 * 1024 * 1024 ? "That image is too big for this server. Choose one under 4.5 MB." : "The converter could not read this image."));
         const id = `upload_${Date.now()}`;
         CASES.unshift({ id, title: file.name.replace(/\.[^.]+$/, "").slice(0, 28), level: "upload", kind: j.kind, input: URL.createObjectURL(file), ours_svg: j.svg,
           meta: { kind: j.kind, layers: j.layers, shapes: j.shapes, colours: j.colours, sec: j.sec } });
