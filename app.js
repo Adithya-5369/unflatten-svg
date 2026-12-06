@@ -85,11 +85,6 @@
     return [];
   }
   const mk = (tag, attrs) => { const e = document.createElementNS(SVGNS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); return e; };
-  function stats(svg) {
-    const els = drawables(svg).filter(e => !isBg(e));
-    const sh = els.flatMap(shapesIn);
-    return { layers: els.length, shapes: sh.length, colours: new Set(sh.map(s => s.getAttribute("fill")).filter(f => f && !f.startsWith("url"))).size };
-  }
 
   // ---------- hero: raster -> trace -> fill -> layers ----------
   async function hero() {
@@ -236,10 +231,6 @@
     ab.dataset.mode = st.mode;
     $("#wipe").hidden = $("#wipe-handle").hidden = st.mode !== "wipe";
     $$(".seg button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.mode === st.mode)));
-    const s = stats(st.svg), m = st.c.meta || {};
-    const rows = [["Title", st.c.title], ["Type", KINDNAME[m.kind || st.c.kind] || "Colour art"], ["Layers", m.layers ?? s.layers], ["Shapes", m.shapes ?? s.shapes],
-      ["Colours", m.colours ?? s.colours], ["Size", `${(new Blob([text]).size / 1024).toFixed(1)} kB`]].concat(m.sec != null ? [["Time", `${m.sec} s`]] : []);
-    $("#stats").innerHTML = rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("");
     if (st.points) drawPoints();
     layers();
     $("#board-note").textContent = st.points ? `${st.nPts} anchor points` : "";
@@ -321,8 +312,6 @@
       $$(".filters button").forEach(x => x.setAttribute("aria-pressed", String(x === b))); thumbs(b.dataset.level);
     }));
     $$(".seg button").forEach(b => b.addEventListener("click", () => { st.mode = b.dataset.mode; render(); }));
-    $("#t-xray").addEventListener("click", e => { st.xray = !st.xray; e.currentTarget.setAttribute("aria-pressed", String(st.xray)); wrap.classList.toggle("xray", st.xray); });
-    $("#t-points").addEventListener("click", e => { st.points = !st.points; e.currentTarget.setAttribute("aria-pressed", String(st.points)); render(); });
     $("#t-build").addEventListener("click", build);
     $("#wipe").addEventListener("input", e => ab.style.setProperty("--wipe", `${e.target.value}%`));
     $("#copy-svg").addEventListener("click", e => copy(e.currentTarget, st.c.ours_svg));
