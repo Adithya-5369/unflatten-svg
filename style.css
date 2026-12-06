@@ -312,10 +312,9 @@ main > section, .foot { max-width: var(--max); margin: 0 auto; padding-left: var
 .term .dots i { background: rgba(255, 255, 255, .16); }
 .term .win-title { color: #9fb0c8; }
 .panel { position: relative; }
-.panel pre, .bib pre { margin: 0; padding: 22px 24px; overflow-x: auto; font: 400 14px/1.8 var(--mono); color: #e6ecf5; }
+.panel pre { margin: 0; padding: 22px 24px; overflow-x: auto; font: 400 14px/1.8 var(--mono); color: #e6ecf5; }
 .panel pre { min-height: 168px; }
 .term .panel .copy { position: absolute; top: -42px; right: 12px; padding: 5px 12px; background: rgba(255, 255, 255, .08); color: #e6ecf5; border-color: rgba(255, 255, 255, .14); }
-.bib .btn { position: absolute; top: 14px; right: 14px; background: rgba(255, 255, 255, .08); color: #e6ecf5; border-color: rgba(255, 255, 255, .14); }
 
 /* ---------- faq ---------- */
 .faq-wrap { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: 56px; align-items: start; }
@@ -337,9 +336,15 @@ main > section, .foot { max-width: var(--max); margin: 0 auto; padding-left: var
 .cta-band p { margin: 16px auto 0; max-width: 30em; color: #9fb0c8; font-size: 17px; }
 .cta-band .btn-dark { background: transparent; color: #fff; border-color: rgba(255, 255, 255, .3); }
 .cta-band .btn-dark:hover { border-color: #fff; }
-.cite { padding-top: 110px; }
-.cite-title { font-size: 20px; font-weight: 500; letter-spacing: -0.02em; margin-bottom: 14px; }
-.bib { position: relative; border-radius: var(--r-lg); background: var(--navy); }
+/* ---------- contribute ---------- */
+.contrib-cta { display: flex; gap: 10px; flex-wrap: wrap; }
+.contrib-steps { list-style: none; margin: 24px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.step-card { display: flex; flex-direction: column; gap: 8px; padding: 26px; border-radius: var(--r-xl); background: var(--surface); border: 1px solid var(--line); }
+.step-n { font: 500 13px var(--mono); color: var(--blue); }
+.step-card h3 { margin: 6px 0 0; font-size: 20px; font-weight: 500; letter-spacing: -0.025em; }
+.step-card p { margin: 0; color: var(--ink-2); font-size: 15px; flex: 1; }
+.step-card code { margin-top: 10px; padding: 10px 14px; border-radius: var(--r-sm); background: var(--navy); color: #e6ecf5; font: 400 13px var(--mono); overflow-x: auto; white-space: nowrap; }
+@media (max-width: 1000px) { .contrib-steps { grid-template-columns: minmax(0, 1fr); } }
 
 /* ---------- floating cta ---------- */
 .float-cta { position: fixed; left: 50%; bottom: 22px; z-index: 50; transform: translate(-50%, 140%); transition: transform .5s cubic-bezier(.2, .8, .2, 1); box-shadow: 0 18px 40px -14px rgba(31, 94, 255, .75); }
