@@ -14,7 +14,7 @@ short_description: Image to SVG, layer by layer.
 Image to SVG, layer by layer: real shapes, hidden parts filled in, every layer ready to edit.
 
 This Space runs the website and the converter API from
-[github.com/Adithya-5369/progressive-layered-svg](https://github.com/Adithya-5369/progressive-layered-svg).
+[github.com/Adithya-5369/unflatten-svg](https://github.com/Adithya-5369/unflatten-svg).
 
 API: `POST /api/vectorize?mode=auto|mono|lineart|layered` with the image bytes as the body; `GET /api/health`.
 

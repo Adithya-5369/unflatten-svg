@@ -48,14 +48,14 @@ Limits to know:
   after a quiet spell adds about 10 s while the function starts. A conversion may run up to 120 s.
 - The Python dependencies (numpy, scipy, scikit-image, OpenCV) come close to Vercel's 500 MB Python limit, so
   keep new runtime dependencies out of `requirements.txt` (research ones go in `requirements-research.txt`).
-- The page on Vercel calls its own `/api`, so `config.js` stays empty there.
+- `website/config.js` sends uploads from the GitHub Pages copy to https://unflatten-svg.vercel.app.
 
 **Render / Railway / Fly.io / a VPS**: create a web service from this repo using the `Dockerfile`. The container
 listens on `$PORT` (default 7860), so platforms that set `PORT` themselves work as is.
 
 ## 3. Connect the GitHub Pages site
 
-For GitHub Pages, edit `website/config.js` (not needed on Vercel or Docker, where the page and API share a host):
+`website/config.js` sends uploads from GitHub Pages to https://unflatten-svg.vercel.app. To use another host, change it:
 
     window.UNFLATTEN_API = "https://<user>-<space>.hf.space";
 
