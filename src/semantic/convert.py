@@ -202,9 +202,16 @@ def describe(svg) -> Dict:
 
 
 # ------------------------------------------------------------------ entry point
-def convert(data: bytes, mode: str = "auto", fast: bool = False, deadline: float = None) -> Dict:
+def convert(data: bytes, mode: str = "auto", fast: bool = False, deadline: float = None, progress=None) -> Dict:
     """fast: photos and very busy images get the quicker poster redraw. deadline (a time.time() value): hosts with a
-    time limit; once it passes, the remaining shapes are traced directly instead of fitted and checked"""
+    time limit; once it passes, the remaining shapes are traced directly instead of fitted and checked.
+    progress: optional callable(text, svg) that receives status lines and partial pictures while the image is built"""
+    def say(text):
+        if progress is not None:
+            try:
+                progress(text, None)
+            except Exception:
+                pass
     from PIL import Image
     from .lineart import LineArtLayering, detect_lineart
     im = Image.open(io.BytesIO(data))
@@ -221,10 +228,12 @@ def convert(data: bytes, mode: str = "auto", fast: bool = False, deadline: float
     with _lock, warnings.catch_warnings():
         warnings.simplefilter("ignore")
         t0 = time.time()
+        say("Looking at the image")
         info = classify(small)
         kind = info["kind"] if mode == "auto" else mode
         if kind in ("mono", "lineart") and "tones" not in info:          # forced, but the image is not two-tone
             kind = "layered"
+        say({"mono": "One colour image: tracing the shapes", "lineart": "Line art: tracing the strokes"}.get(kind, "Colour artwork: building layers back to front"))
         if kind == "mono":
             rgb = _resize(im, LINE_SIDE, 3.0)
             svg = mono_svg(rgb, _two_tone(rgb) or info["tones"])
@@ -241,11 +250,11 @@ def convert(data: bytes, mode: str = "auto", fast: bool = False, deadline: float
             else:
                 rgb = prepare_colour(im, jpeg)
                 gen = _generator()
-                gen.deadline = deadline
+                gen.deadline, gen.progress = deadline, progress
                 try:
                     svg = gen.generate(rgb)["svg"]
                 finally:
-                    gen.deadline = None
+                    gen.deadline = gen.progress = None
         if box is not None:
             svg = place_on_page(svg, box, bg, W0, H0)
         else:                                          # display size = the input's size (coordinates may be finer)

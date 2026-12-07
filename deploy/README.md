@@ -51,6 +51,8 @@ Limits to know:
 - The Python dependencies (numpy, scipy, scikit-image, OpenCV) come close to Vercel's 500 MB Python limit, so
   keep new runtime dependencies out of `requirements.txt` (research ones go in `requirements-research.txt`).
 - `website/config.js` sends uploads from the GitHub Pages copy to https://unflatten-svg.vercel.app.
+- The page asks for `?stream=1`: the reply is NDJSON status lines (step, "layer X of Y", the SVG so far every
+  few seconds) and then the result, so people see how far their image has been built.
 
 **Render / Railway / Fly.io / a VPS**: create a web service from this repo using the `Dockerfile`. The container
 listens on `$PORT` (default 7860), so platforms that set `PORT` themselves work as is.
