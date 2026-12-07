@@ -77,6 +77,12 @@ def _load_cairo():
 _load_cairo()
 
 
+BUDGET = float(os.environ.get("UNFLATTEN_BUDGET", 230))   # seconds of careful fitting; the function may run 300
+
+
 def vectorize(data: bytes, mode: str = "auto") -> dict:
+    """the full redraw; after BUDGET seconds the remaining shapes are traced directly instead of fitted and checked,
+    so even a photo answers within the host's time limit"""
+    import time
     from src.semantic.convert import convert
-    return convert(data, mode if mode in MODES else "auto", fast=True)
+    return convert(data, mode if mode in MODES else "auto", deadline=time.time() + BUDGET)

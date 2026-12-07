@@ -202,8 +202,9 @@ def describe(svg) -> Dict:
 
 
 # ------------------------------------------------------------------ entry point
-def convert(data: bytes, mode: str = "auto", fast: bool = False) -> Dict:
-    """fast: photos and very busy images get the quicker poster redraw (for hosts with a time limit)"""
+def convert(data: bytes, mode: str = "auto", fast: bool = False, deadline: float = None) -> Dict:
+    """fast: photos and very busy images get the quicker poster redraw. deadline (a time.time() value): hosts with a
+    time limit; once it passes, the remaining shapes are traced directly instead of fitted and checked"""
     from PIL import Image
     from .lineart import LineArtLayering, detect_lineart
     im = Image.open(io.BytesIO(data))
@@ -239,7 +240,12 @@ def convert(data: bytes, mode: str = "auto", fast: bool = False) -> Dict:
                 svg = _poster_generator().generate(_resize(Image.fromarray(rgb), POSTER_SIDE, 4.0))["svg"]
             else:
                 rgb = prepare_colour(im, jpeg)
-                svg = _generator().generate(rgb)["svg"]
+                gen = _generator()
+                gen.deadline = deadline
+                try:
+                    svg = gen.generate(rgb)["svg"]
+                finally:
+                    gen.deadline = None
         if box is not None:
             svg = place_on_page(svg, box, bg, W0, H0)
         else:                                          # display size = the input's size (coordinates may be finer)

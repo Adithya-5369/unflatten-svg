@@ -387,9 +387,16 @@ class ProgressiveDesignerLayering(FlatSemanticLayering):
         from .lineart import detect_lineart, LineArtLayering
         from .progressive import smooth_path_d
         from .pipeline import render_svg
+        import time
         tones = detect_lineart(rgb)
         if tones is not None:
             return LineArtLayering(namer=self.namer).generate(rgb, tones)
+        # deadline (a time.time() value, set by hosts with a time limit): once it passes, the remaining shapes skip
+        # the slow steps (exact curve fitting, render checks) and are traced directly, so the result still arrives
+        deadline = getattr(self, "deadline", None)
+
+        def late():
+            return deadline is not None and time.time() > deadline
         H, W = rgb.shape[:2]
         regs, pal, bg, st_amodal = self._build(rgb)
         if not regs:                                             # nothing but the canvas colour
@@ -479,7 +486,7 @@ class ProgressiveDesignerLayering(FlatSemanticLayering):
                 if not getattr(self, "synth_free", True):          # ablation: no FREE pixels beyond the amodal estimate
                     forbid |= (owner > pos[k]) & ~(r["full"] | must)
                 try:
-                    res = synth_shape(must, forbid, r["full"] | must, hard=unc & near)
+                    res = None if late() else synth_shape(must, forbid, r["full"] | must, hard=unc & near)
                 except Exception:
                     res = None
                 if res:
@@ -499,6 +506,9 @@ class ProgressiveDesignerLayering(FlatSemanticLayering):
 
         def outline(mask, sid, am, fill, tension=None, vis=None):
             """a shape drawn with exactly its own outline: the simplest geometry that matches it, else the traced path"""
+            if late():
+                d = smooth_path_d(mask) if tension is None else smooth_path_d(mask, tension=tension)
+                return [f'<path id="{sid}"{am} d="{d}" fill="{fill}"/>'] if d else []
             if getattr(self, "shape_synth", False) and getattr(self, "exact_fit", True):
                 key = (mask.shape, np.packbits(mask).tobytes())
                 if key not in _exact:
@@ -568,7 +578,7 @@ class ProgressiveDesignerLayering(FlatSemanticLayering):
             loose = it["group"] is None
             # render-aware simplification: similar-colour neighbours inside the layer (shading / ramp bands) become
             # one shape when the render of the layer stays within the budget
-            if getattr(self, "simplify", False) and len(it["members"]) >= 2 and not loose \
+            if getattr(self, "simplify", False) and len(it["members"]) >= 2 and not loose and not late() \
                     and (it["group"].get("kind") not in ("text", "ring")):
                 trial_mem, new_regs = self._simplify_layer(regs, it["members"], rgb, pal)
                 if new_regs:
@@ -593,7 +603,7 @@ class ProgressiveDesignerLayering(FlatSemanticLayering):
             #  (2) a layer with completed hidden parts / see-through opacity must not be worse in its own pixels
             #      than its visible-only version.  On failure the layer falls back to visible-only, tight outlines.
             guarded, gcheck = None, None
-            if getattr(self, "guard", False):
+            if getattr(self, "guard", False) and not late():
                 gde = getattr(self, "guard_de", 2.0)
                 own_g = np.any([regs[k]["mask"] for k in it["members"]], 0)
                 risky = any(regs[k].get("completed") or "opacity" in regs[k] for k in it["members"])
@@ -624,12 +634,15 @@ class ProgressiveDesignerLayering(FlatSemanticLayering):
             block = [open_, *("    " + p for p in paths)]
             # render feedback inside the pixels this layer owns in the final picture
             own = np.any([regs[k]["mask"] for k in it["members"]], 0)
-            ren = render_svg(svg_now(block + ["  </g>"]), W)
-            err = np.linalg.norm(rgb2lab(ren) - tlab, axis=2)
-            e0 = float(err[own].mean()) if own.any() else 0.0
+            if late():
+                err, e0 = None, 0.0
+            else:
+                ren = render_svg(svg_now(block + ["  </g>"]), W)
+                err = np.linalg.norm(rgb2lab(ren) - tlab, axis=2)
+                e0 = float(err[own].mean()) if own.any() else 0.0
             n_det, e1 = 0, e0
             kind = it["group"].get("kind") if it["group"] is not None else "details"
-            if own.sum() >= 50 and e0 > self.detail_de and kind not in ("text", "ring"):
+            if err is not None and own.sum() >= 50 and e0 > self.detail_de and kind not in ("text", "ring"):
                 det = []
                 bad = own & (err > self.detail_de)
                 for c in np.unique(exact[bad]):
@@ -652,7 +665,7 @@ class ProgressiveDesignerLayering(FlatSemanticLayering):
                 block = ["  " + p for p in paths]
             done.extend(block)
             finished |= own
-            if getattr(self, "guard", False):
+            if getattr(self, "guard", False) and not late():
                 e_prev = err_of([])
             trace.append({"t": t + 1, "svg": svg_now(), "layer": it["id"]})
             log.append({"step": t + 1, "layer": it["id"], "shapes": len(it["members"]), "dE_before": round(e0, 2),
