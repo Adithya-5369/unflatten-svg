@@ -77,7 +77,7 @@ def _load_cairo():
 _load_cairo()
 
 
-BUDGET = float(os.environ.get("UNFLATTEN_BUDGET", 230))   # seconds of careful fitting; the function may run 300
+BUDGET = float(os.environ.get("UNFLATTEN_BUDGET", 200))   # seconds of careful fitting; the function may run 300
 
 
 def vectorize(data: bytes, mode: str = "auto") -> dict:
@@ -91,7 +91,7 @@ def vectorize(data: bytes, mode: str = "auto") -> dict:
 def stream_vectorize(h, data: bytes, mode: str = "auto"):
     """the same conversion, answered as NDJSON while it runs: {"status": text, "svg": partial picture or absent} lines,
     then one {"result": ...} or {"error": ...} line. Lets the page show how far the image has been built."""
-    import time
+    import threading, time
     from src.semantic.convert import convert
     h.send_response(200)
     h.send_header("Content-Type", "application/x-ndjson")
@@ -101,22 +101,42 @@ def stream_vectorize(h, data: bytes, mode: str = "auto"):
     cors(h)
     h.end_headers()
     t0 = time.time()
+    lock, state = threading.Lock(), {"last": "Received the image", "at": t0, "open": True}
 
     def line(obj):
-        h.wfile.write((json.dumps(obj) + "\n").encode())
-        h.wfile.flush()
+        b = (json.dumps(obj) + "\n").encode()
+        with lock:
+            if not state["open"]:
+                return
+            try:
+                h.wfile.write(b)
+                h.wfile.flush()
+            except OSError:                      # the browser went away; keep converting, stop writing
+                state["open"] = False
+            state["at"] = time.time()
 
     def progress(text, svg=None):
+        state["last"] = text
         msg = {"status": text, "t": round(time.time() - t0, 1)}
         if svg:
             msg["svg"] = svg
         line(msg)
 
+    stop = threading.Event()
+
+    def heartbeat():                             # some networks close a connection that is quiet for long
+        while not stop.wait(4):
+            if time.time() - state["at"] >= 8:
+                line({"status": state["last"], "t": round(time.time() - t0, 1)})
+
+    threading.Thread(target=heartbeat, daemon=True).start()
     line({"status": "Received the image", "t": 0})
     try:
         res = convert(data, mode if mode in MODES else "auto", deadline=time.time() + BUDGET, progress=progress)
+        stop.set()
         line({"result": res})
     except Exception as e:
+        stop.set()
         sys.stderr.write(f"convert failed on a {len(data)} byte upload\n")
         import traceback
         traceback.print_exc()
