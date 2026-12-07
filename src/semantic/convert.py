@@ -152,9 +152,10 @@ def mono_svg(rgb, tones) -> str:
     if cv2.connectedComponents(mask.astype(np.uint8), connectivity=8)[0] == 2:
         try:
             from .shape_synth import fit_exact
-            fx = fit_exact(mask, rgb=rgb, vis=mask)
+            fx = fit_exact(mask, rgb=rgb, vis=mask, whole=True)
             if fx and "residual" not in fx:
-                tag = f'{fx["tag"]} id="shape" data-shape="{fx["kind"]}" fill="{_hex(ink)}"/>'
+                from .shape_synth import paint
+                tag = paint(f'{fx["tag"]} id="shape" data-shape="{fx["kind"]}"', _hex(ink)) + "/>"
         except Exception:
             tag = None
     if tag is None:

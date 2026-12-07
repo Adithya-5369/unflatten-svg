@@ -27,7 +27,7 @@ def _f(v):
 
 # ------------------------------------------------------------------ raster checks
 class _Ctx:
-    def __init__(self, must, forbid, full, pad=6, hard=None, strict=False):
+    def __init__(self, must, forbid, full, pad=6, hard=None, strict=False, strict_lim=0.04):
         H, W = must.shape
         ys, xs = np.nonzero(must | full)
         self.y0, self.y1 = max(0, ys.min() - pad), min(H, ys.max() + pad + 1)
@@ -47,7 +47,7 @@ class _Ctx:
         self.lim = max(3.0, 0.06 * float(band_m.sum()) + 0.0005 * self.n)   # ~ sub-pixel deviation along the visible edge
         self.band_w = 0.35
         if strict:                                                # exact refit of a shape's own outline: no visible seams --
-            self.lim = max(3.0, 0.04 * float(band_m.sum()))       # every edge pixel counts, inside and outside alike
+            self.lim = max(3.0, strict_lim * float(band_m.sum()))      # every edge pixel counts, inside and outside alike
             self.band_w = 1.0
         self.allowed = cv2.dilate((self.full | self.must).astype(np.uint8), K3).astype(bool)
         self.band_m = band_m & cv2.dilate(self.forbid.astype(np.uint8), K3).astype(bool)   # visible edge pixels
@@ -97,7 +97,7 @@ def _ellipse(ctx, pts):
             (cx, cy), (w, h), ang = cv2.fitEllipse(P.astype(np.float32))
         except cv2.error:
             return None
-        if not (2 < w < 1.5 * ctx.W and 2 < h < 1.5 * ctx.H):
+        if not (2 < min(w, h) and max(w, h) < 1.5 * max(ctx.W, ctx.H)):   # (axes are in the turned frame)
             return None
         t = np.radians(ang); dx, dy = pts[:, 0] - cx, pts[:, 1] - cy
         rho = np.hypot((dx * np.cos(t) + dy * np.sin(t)) / (w / 2), (-dx * np.sin(t) + dy * np.cos(t)) / (h / 2))
@@ -106,7 +106,7 @@ def _ellipse(ctx, pts):
         if keep.sum() < 8 or keep.sum() == len(P):
             break
         P = pts[keep]
-    if not (2 < w < 1.5 * ctx.W and 2 < h < 1.5 * ctx.H):
+    if not (2 < min(w, h) and max(w, h) < 1.5 * max(ctx.W, ctx.H)):   # (axes are in the turned frame)
         return None
     t = np.radians(ang)
     dx, dy = ctx.X - cx, ctx.Y - cy
@@ -144,6 +144,211 @@ def _rect_family(ctx, pts):
         qx, qy = np.abs(u) - (hw - rr), np.abs(v) - (hh - rr)
         R2 = (np.hypot(np.maximum(qx, 0), np.maximum(qy, 0)) + np.minimum(np.maximum(qx, qy), 0) - rr) <= 0
         out.append(("rounded_rect", R2, f'<rect {base} rx="{_f(rr)}"{rot}', 1))
+    return out
+
+
+PRIMITIVE_KINDS = {"circle", "ellipse", "rect", "rounded_rect", "ring", "arc", "regular_polygon", "star"}
+
+
+def paint(tag: str, colour: str) -> str:
+    """the colour attribute of a synthesized element: stroked primitives (ring, arc) carry it as their stroke"""
+    return f'{tag} stroke="{colour}"' if " stroke-width=" in tag else f'{tag} fill="{colour}"'
+
+
+def _strokes(ctx):
+    """stroked primitives: a ring (circle drawn with a thick outline) and an arc (part of one, butt or round ends).
+    The centre line is the skeleton of the visible pixels; a ring hidden in part is still offered whole -- the
+    MUST / FORBID check decides whether the hidden part may be completed (FREE) or must stay open (an arc)."""
+    from skimage.morphology import skeletonize
+    if ctx.n < 40:
+        return []
+    m = ctx.must
+    sk = skeletonize(m)
+    ys, xs = np.nonzero(sk)
+    if len(xs) < 12:
+        return []
+    x, y = xs + ctx.x0, ys + ctx.y0
+    A = np.c_[x, y, np.ones_like(x)].astype(np.float64)
+    sol, *_ = np.linalg.lstsq(A, -(x * x + y * y).astype(np.float64), rcond=None)
+    cx, cy = -sol[0] / 2, -sol[1] / 2
+    r2 = cx * cx + cy * cy - sol[2]
+    if r2 <= 16:
+        return []
+    r = float(np.sqrt(r2))
+    dist = np.hypot(x - cx, y - cy)
+    if np.median(np.abs(dist - r)) > max(0.8, 0.03 * r) or r > 0.75 * max(ctx.W, ctx.H):
+        return []                                               # centre line is not (part of) a circle
+    dt = cv2.distanceTransform(np.pad(m, 1).astype(np.uint8), cv2.DIST_L2, 5)[1:-1, 1:-1]
+    w0 = 2 * float(np.median(dt[ys, xs])) - 1.0
+    if not (1.0 <= w0 <= 0.8 * r):
+        return []                                               # a filled disc / blob, not a band
+    # refine on the visible edges: outer and inner edge are two circles round one centre
+    ey, ex = np.nonzero(ctx.band_m)
+    if len(ex) >= 24:
+        ex, ey = (ex + ctx.x0).astype(np.float64), (ey + ctx.y0).astype(np.float64)
+        de = np.hypot(ex - cx, ey - cy) - r
+        side = np.abs(de) <= 0.75 * w0 + 1.5
+        o, i_ = side & (de > 0), side & (de < 0)
+        if o.sum() >= 12 and i_.sum() >= 12:
+            # one centre, two radii: x^2+y^2 + D x + E y + F_side = 0
+            A2 = np.c_[ex[side], ey[side], o[side].astype(float), i_[side].astype(float)]
+            b2 = -(ex[side] ** 2 + ey[side] ** 2)
+            q, *_ = np.linalg.lstsq(A2, b2, rcond=None)
+            ccx, ccy = -q[0] / 2, -q[1] / 2
+            ro2, ri2 = ccx * ccx + ccy * ccy - q[2], ccx * ccx + ccy * ccy - q[3]
+            if ro2 > ri2 > 1 and np.hypot(ccx - cx, ccy - cy) < 0.3 * w0 + 1:
+                cx, cy = ccx, ccy
+            de = np.hypot(ex - cx, ey - cy)                     # radii as medians: the ends of an arc barely count
+            ro, ri = float(np.median(de[o])) + 0.5, float(np.median(de[i_])) - 0.5   # pixel centres sit half inside
+            if ro > ri > 1:
+                r, w0 = (ro + ri) / 2, ro - ri
+    my, mx = np.nonzero(m)                                       # angular extent of the visible pixels themselves
+    ang = np.arctan2(my + ctx.y0 - cy, mx + ctx.x0 - cx)
+    a_s = np.sort(ang)
+    gaps = np.diff(np.r_[a_s, a_s[0] + 2 * np.pi])
+    gi = int(np.argmax(gaps))
+    span = 2 * np.pi - float(gaps[gi])
+    out = []
+    w1 = ctx.n / max(1.0, span * r)                             # width from the area: band area = length x width
+    if not (1.0 <= w1 <= 0.8 * r) or not (1.0 <= w0 <= 0.8 * r):
+        return []
+    a0 = float(a_s[(gi + 1) % len(a_s)])                        # arc start: just after the largest gap, clockwise
+
+    def ring_mask(q):
+        cx_, cy_, r_, w_ = q
+        return np.abs(np.hypot(ctx.X - cx_, ctx.Y - cy_) - r_) <= w_ / 2
+
+    def arc_geom(q, cap):
+        cx_, cy_, r_, w_ = q
+        ext = -(w_ / 2) / r_ if cap == "round" else 0.0          # a round end reaches half the width past its point
+        s0, sp = a0 - ext, min(span + 2 * ext, 2 * np.pi - 0.05)
+        return s0, sp
+
+    def arc_mask(q, cap):
+        cx_, cy_, r_, w_ = q
+        s0, sp = arc_geom(q, cap)
+        if sp <= 0.2:
+            return None
+        M = (np.abs(np.hypot(ctx.X - cx_, ctx.Y - cy_) - r_) <= w_ / 2) & (np.mod(np.arctan2(ctx.Y - cy_, ctx.X - cx_) - s0, 2 * np.pi) <= sp)
+        if cap == "round":
+            for t_ in (s0, s0 + sp):
+                M = M | (np.hypot(ctx.X - cx_ - r_ * np.cos(t_), ctx.Y - cy_ - r_ * np.sin(t_)) <= w_ / 2)
+        return M
+
+    def refine(make):
+        """small coordinate search on centre, radius and width: the estimates above can sit a fraction of a pixel off,
+        which a thin stroke shows all along its length"""
+        best = None
+        for w_ in (w0 + 0.6, w0, w0 + 1.2, w1):
+            M = make((cx, cy, r, w_))
+            if M is not None:
+                e = ctx.ok(M)[1]
+                if best is None or e < best[0]:
+                    best = (e, (cx, cy, r, w_), M)
+        if best is None:
+            return None
+        for step in (0.5, 0.25):
+            moved = True
+            while moved:
+                moved = False
+                for i in range(4):
+                    for sg in (-1, 1):
+                        q = list(best[1]); q[i] += sg * step
+                        if q[3] < 1.0:
+                            continue
+                        M = make(tuple(q))
+                        if M is None:
+                            continue
+                        e = ctx.ok(M)[1]
+                        if e < best[0] - 0.5:
+                            best, moved = (e, tuple(q), M), True
+        return best
+
+    best = refine(ring_mask)
+    if best is not None:
+        _, (qx, qy, qr, qw), M = best
+        # the raster check only sees the shape's own box: a whole ring must lie inside it (the hidden part of a ring
+        # is in the amodal extent, so a ring completed behind a front shape still fits)
+        if (qx - qr - qw / 2 >= ctx.x0 - 1.5 and qx + qr + qw / 2 <= ctx.x1 + 0.5 and
+                qy - qr - qw / 2 >= ctx.y0 - 1.5 and qy + qr + qw / 2 <= ctx.y1 + 0.5):
+            out.append(("ring", M, f'<circle cx="{_f(qx + .5)}" cy="{_f(qy + .5)}" r="{_f(qr)}" fill="none" stroke-width="{_f(qw)}"', 1))
+    if 0.5 < span < 2 * np.pi - 0.35:                           # an open arc
+        for cap in ("round", "butt"):
+            best = refine(lambda q: arc_mask(q, cap))
+            if best is None:
+                continue
+            _, q, M = best
+            qx, qy, qr, qw = q
+            s0, sp = arc_geom(q, cap)
+            p0 = (qx + qr * np.cos(s0), qy + qr * np.sin(s0))
+            p1 = (qx + qr * np.cos(s0 + sp), qy + qr * np.sin(s0 + sp))
+            dd = (f'M{_f(p0[0] + .5)} {_f(p0[1] + .5)}A{_f(qr)} {_f(qr)} 0 {int(sp > np.pi)} 1 '
+                  f'{_f(p1[0] + .5)} {_f(p1[1] + .5)}')
+            out.append(("arc", M, f'<path d="{dd}" fill="none" stroke-width="{_f(qw)}" stroke-linecap="{cap}"', 2))
+    return out
+
+
+def _regular(ctx, pts, poly):
+    """a polygon whose corners sit evenly round a centre: a regular polygon, or a star (corners alternating between
+    two radii). Rebuilt from centre, radii, count and turn, so it is exactly regular."""
+    from skimage.draw import polygon as dpoly
+    out = []
+    for kind, R_, tag, nodes in poly:
+        v = np.array([[float(t) for t in p.split(",")] for p in tag.split('points="')[1].split('"')[0].split()]) - .5
+        n = len(v)
+        if n < 5 and n != 3 or n > 16:
+            continue
+        c = v.mean(0)
+        rad = np.hypot(*(v - c).T)
+        th = np.arctan2(v[:, 1] - c[1], v[:, 0] - c[0])
+        order = np.argsort(th)
+        rad, th = rad[order], th[order]
+        step = np.diff(np.r_[th, th[0] + 2 * np.pi])
+        if np.abs(step - 2 * np.pi / n).max() > 0.12:
+            continue
+        shapes = []
+        if rad.std() <= 0.05 * rad.mean() and n <= 12:
+            shapes.append(("regular_polygon", [rad.mean()] * n))
+        if n % 2 == 0 and n >= 8:
+            ra, rb = rad[0::2], rad[1::2]
+            if ra.std() <= 0.06 * ra.mean() and rb.std() <= 0.06 * rb.mean() and abs(ra.mean() - rb.mean()) > 0.15 * rad.mean():
+                shapes.append(("star", [ra.mean() if k % 2 == 0 else rb.mean() for k in range(n)]))
+        # centre from the pixels (sharp tips lose pixels to anti-aliasing; the centre of mass barely moves)
+        my, mx = np.nonzero(ctx.must)
+        area = 0.5 * abs(float(np.dot(v[:, 0], np.roll(v[:, 1], -1)) - np.dot(v[:, 1], np.roll(v[:, 0], -1))))
+        whole = len(mx) and abs(len(mx) - area) <= 0.06 * area        # (a shape partly hidden keeps its corner centre)
+        cc = np.array([mx.mean() + ctx.x0, my.mean() + ctx.y0]) if whole else c
+        t0 = float(np.angle(np.exp(1j * (th - 2 * np.pi * np.arange(n) / n)).mean()))   # turn of the first corner
+        for name, rr in shapes:
+            rr = np.array(rr)
+            if name == "regular_polygon":
+                # size from the SIDES: outline points near each side's middle sit at the apothem
+                P = np.asarray(pts, np.float64) - cc
+                phi = np.arctan2(P[:, 1], P[:, 0])
+                k = np.round((phi - t0) / (2 * np.pi / n) - 0.5)
+                mid = t0 + 2 * np.pi * (k + 0.5) / n
+                dphi = np.angle(np.exp(1j * (phi - mid)))
+                near = np.abs(dphi) < 0.5 * np.pi / n
+                if near.sum() >= 3 * n:
+                    apo = float(np.median(np.hypot(P[near, 0], P[near, 1]) * np.cos(dphi[near])))
+                    rr = np.full(n, apo / np.cos(np.pi / n))
+            best = None
+            for sc in (1.0, 1.015, 1.03, 1.045, 1.06, 0.985):     # star tips: grow the outer radius until the sides fit
+                r2 = rr.copy()
+                if name == "star":
+                    r2[r2 >= r2.mean()] *= sc
+                elif sc != 1.0:
+                    continue
+                a = np.array([[cc[0] + r2[q] * np.cos(t0 + 2 * np.pi * q / n), cc[1] + r2[q] * np.sin(t0 + 2 * np.pi * q / n)]
+                              for q in range(n)])
+                M = np.zeros(ctx.must.shape, bool)
+                yy, xx = dpoly(a[:, 1] - ctx.y0, a[:, 0] - ctx.x0, M.shape)
+                M[yy, xx] = True
+                e = ctx.ok(M)[1]
+                if best is None or e < best[0]:
+                    best = (e, a, M)
+            _, a, M = best
+            out.append((name, M, '<polygon points="' + " ".join(f"{_f(px + .5)},{_f(py + .5)}" for px, py in a) + '"', n))
     return out
 
 
@@ -449,7 +654,7 @@ def _loops_d(loops):
 # ------------------------------------------------------------------ main entry
 def synth_shape(must: np.ndarray, forbid: np.ndarray, full: np.ndarray, tols=(4.0, 2.5, 1.6, 1.0, 0.7),
                 primitives: bool = True, hard: Optional[np.ndarray] = None, strict: bool = False, curves: bool = True,
-                return_all: bool = False):
+                return_all: bool = False, strict_lim: float = 0.04, soft: Optional[np.ndarray] = None):
     """simplest geometry covering MUST and avoiding FORBID (FREE = everything else). None -> keep the traced outline."""
     if must.sum() < 12:
         return None                                               # specks keep their exact outline
@@ -468,7 +673,7 @@ def synth_shape(must: np.ndarray, forbid: np.ndarray, full: np.ndarray, tols=(4.
             enclosed = [i for i in small if not (reach & (lab_f == i)).any()]
             if enclosed:
                 forbid = forbid & ~np.isin(lab_f, enclosed)
-    ctx = _Ctx(must, forbid, full, hard=hard, strict=strict)
+    ctx = _Ctx(must, forbid, full, hard=hard, strict=strict, strict_lim=strict_lim)
     forb_near = cv2.dilate(ctx.forbid.astype(np.uint8), K3, iterations=2).astype(bool)
     # outline points of the (amodal) shape, sub-pixel, in absolute pixel-centre coordinates
     free = ~ctx.forbid & ~ctx.must
@@ -494,6 +699,8 @@ def synth_shape(must: np.ndarray, forbid: np.ndarray, full: np.ndarray, tols=(4.
     if ctx.x1 == ctx.W and cut(pd[:, -5], pd[:, -9]): pd[:, -4:] = pd[:, -5:-4]
     pd = np.pad(pd, 2)                                            # empty rim: outlines always close (never open at the array edge)
     m = gaussian_filter(pd, 0.6)
+    if soft is not None:                                          # sub-pixel outline read from the input's own anti-aliasing
+        m = np.pad(np.pad(soft[ctx.y0:ctx.y1, ctx.x0:ctx.x1].astype(np.float64), 4), 2)
     loops_pts = [c[:, ::-1] - 6 + np.array([ctx.x0, ctx.y0]) for c in find_contours(m, 0.5) if len(c) >= 8]
     if not loops_pts:
         return None
@@ -504,7 +711,9 @@ def synth_shape(must: np.ndarray, forbid: np.ndarray, full: np.ndarray, tols=(4.
         iy = np.clip(np.round(P[:, 1]).astype(int) - ctx.y0, 0, ctx.must.shape[0] - 1)
         return forb_near[iy, ix].astype(np.float64)
     cons = allp[wts(allp) > 0]
-    COST = {"circle": 1.0, "ellipse": 1.4, "rect": 1.2, "rounded_rect": 1.6}
+    COST = {"circle": 1.0, "ellipse": 1.4, "rect": 1.2, "rounded_rect": 1.6, "ring": 1.3, "arc": 1.5,
+            "regular_polygon": 1.5, "star": 1.6}
+    designer = not os.environ.get("NO_DESIGNER_SHAPES")         # ring / arc / regular polygon / star
     passing = []
     main_only = len(loops_pts) > 1 and all(len(L) < 0.12 * max(len(M) for M in loops_pts) for L in loops_pts
                                            if len(L) < max(len(M) for M in loops_pts))
@@ -525,9 +734,15 @@ def synth_shape(must: np.ndarray, forbid: np.ndarray, full: np.ndarray, tols=(4.
         if len(ys_):                                               # gap tucks / stray pixels cannot tilt it
             x0_, x1_, y0_, y1_ = xs_.min() + ctx.x0 - .5, xs_.max() + ctx.x0 + .5, ys_.min() + ctx.y0 - .5, ys_.max() + ctx.y0 + .5
             cand += _rect_family(ctx, np.array([[x0_, y0_], [x1_, y0_], [x1_, y1_], [x0_, y1_]], np.float64))[:1]
-        cand += _polygon(ctx, allp, loops_pts[0])
+        poly = _polygon(ctx, allp, loops_pts[0])
+        cand += poly
+        if designer:
+            cand += _regular(ctx, allp, poly) + _strokes(ctx)
         for kind, R, tag, nodes in cand:
             ok, err = ctx.ok(R)
+            if ok and kind in ("ring", "arc") and not strict and err > 0.5 * ctx.lim:
+                ok = False                                         # a thin stroke shows any drift along its whole length
+            if os.environ.get("DBG_SYNTH"): print("cand", kind, ok, round(err, 1), round(ctx.lim, 1), tag[:90])
             cost = COST.get(kind, 0.55 * nodes) + (0.35 * _shallow(tag) if kind == "polygon" else 0.0)
             if ok:                                                 # error relative to the allowed deviation (size-free)
                 passing.append((cost + 0.12 * err / ctx.lim, {"kind": kind, "tag": tag, "nodes": nodes, "err": err}))
@@ -542,6 +757,16 @@ def synth_shape(must: np.ndarray, forbid: np.ndarray, full: np.ndarray, tols=(4.
                                                                           "err": float(res.sum()), "residual": full_res}))
         if passing and min(passing, key=lambda x: x[0])[0] <= 1.7 and not return_all:   # a true primitive: done
             return min(passing, key=lambda x: x[0])[1]
+    if primitives and designer and len(loops_pts) == 2:         # a band round a hole: a ring?
+        rings = []
+        for kind, R, tag, nodes in _strokes(ctx):
+            ok, err = ctx.ok(R)
+            if ok and kind == "ring" and (strict or err <= 0.5 * ctx.lim):
+                rings.append((COST[kind] + 0.12 * err / ctx.lim, {"kind": kind, "tag": tag, "nodes": nodes, "err": err}))
+        if rings:
+            passing.append(min(rings, key=lambda x: x[0]))
+            if not return_all:
+                return passing[-1][1]
     if primitives and len(loops_pts) > 1:                              # several parts / holes: one polygon per loop
         from skimage.draw import polygon as dpoly
         for eps in (2.5, 1.6, 1.0):
@@ -617,7 +842,7 @@ def soft_alpha(rgb: np.ndarray, mask: np.ndarray, vis: Optional[np.ndarray] = No
 
 
 def fit_exact(mask: np.ndarray, exact_dev: float = 0.4, curves: bool = True, rgb: Optional[np.ndarray] = None,
-              vis: Optional[np.ndarray] = None) -> Optional[Dict]:
+              vis: Optional[np.ndarray] = None, whole: bool = False) -> Optional[Dict]:
     """simplest geometry for a shape that must keep exactly its own outline (no hidden part, nothing free around it):
     MUST = the mask, FORBID = everything outside it. Used before falling back to a traced outline."""
     if mask.sum() < 12:
@@ -629,7 +854,14 @@ def fit_exact(mask: np.ndarray, exact_dev: float = 0.4, curves: bool = True, rgb
         curves = True
     else:
         curves = False
-    cands = synth_shape(mask, forbid, mask, strict=True, curves=curves, tols=(2.5, 1.6, 1.0, 0.7, 0.5), return_all=True)
+    # with the input's own anti-aliased edges to check against (below), the pixel-centre test only screens out wrong
+    # shapes: a fit a twentieth of a pixel off flips many edge pixels yet renders closer to the input than the trace
+    # (whole = the picture is this one shape on a plain page: its edges are all clean two-colour edges, so the check
+    # against the input below sees all of it. Inside a busy picture it does not, and the strict test stays.)
+    lim = 0.4 if rgb is not None and whole else 0.04            # (sharp tips lose a few pixels to anti-aliasing)
+    alpha, care = soft_alpha(rgb, mask, vis) if rgb is not None else (None, None)
+    cands = synth_shape(mask, forbid, mask, strict=True, curves=curves, tols=(2.5, 1.6, 1.0, 0.7, 0.5), return_all=True,
+                        strict_lim=lim, soft=alpha if whole else None)
     cands = [c for c in (cands or []) if "residual" not in c]
     if not cands:
         return None
@@ -641,13 +873,23 @@ def fit_exact(mask: np.ndarray, exact_dev: float = 0.4, curves: bool = True, rgb
         return cands[0]
     H, W = mask.shape
     ref = _tag_alpha(f'<path d="{d}"', W, H)
-    alpha, care = soft_alpha(rgb, mask, vis) if rgb is not None else (None, None)
     if alpha is not None and care.sum() >= 8:
-        base = float(np.abs(ref - alpha)[care].sum())
+        # compare where the edges ARE, not how sharp they are: the difference is blurred before it is measured, so a
+        # crisp edge against a soft (resampled, JPEG) one cancels out across the edge, while a shifted edge does not
+        from scipy.ndimage import gaussian_filter
+        sig = float(os.environ.get("EXACT_SIGMA", 1.0))
+        def gap(a):
+            dif = a - alpha
+            if sig > 0:
+                dif = gaussian_filter(np.where(care, dif, 0.0), sig) / np.maximum(gaussian_filter(care.astype(float), sig), 1e-3)
+            return float(np.abs(dif)[care].sum())
+        base = gap(ref)
         for r in cands:
-            dev = float(np.abs(_tag_alpha(r["tag"], W, H) - alpha)[care].sum())
+            dev = gap(_tag_alpha(r["tag"], W, H))
             if os.environ.get("DBG_EXACT"): print("exact", r["kind"], r["nodes"], "dev", round(dev, 1), "traced", round(base, 1))
-            if dev <= 1.05 * base + 2:
+            # a named designer shape (circle, ring, star...) is worth a sliver of edge accuracy over an anonymous outline
+            slack = 1.3 if whole and r["kind"] in PRIMITIVE_KINDS - {"ring", "arc"} else 1.05   # (thin strokes: none)
+            if dev <= slack * base + 2:
                 return r
         return None
     perim = int((mask & ~cv2.erode(mask.astype(np.uint8), K3).astype(bool)).sum())
@@ -664,6 +906,6 @@ def _tag_alpha(tag: str, W: int, H: int) -> np.ndarray:
     import io
     import cairosvg
     from PIL import Image
-    svg = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}">{tag} fill="#000"/></svg>'
+    svg = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}">{paint(tag, "#000")}/></svg>'
     return np.array(Image.open(io.BytesIO(cairosvg.svg2png(bytestring=svg.encode()))).convert("RGBA"))[..., 3] / 255.0
 
