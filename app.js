@@ -33,7 +33,7 @@
     });
     walk(svg); return out;
   };
-  const shapesIn = el => el.matches("path,polygon,polyline,circle,ellipse,rect") ? [el] : $$("path,polygon,polyline,circle,ellipse,rect", el);
+  const shapesIn = el => el.matches("path,polygon,polyline,circle,ellipse,rect,use") ? [el] : $$("path,polygon,polyline,circle,ellipse,rect,use", el).filter(s => !s.closest("defs"));
   function fillOf(el, svg) {
     const s = shapesIn(el)[0]; if (!s) return "transparent";
     let f = s.getAttribute("fill") || "#000";
@@ -130,7 +130,7 @@
       });
       stack.style.setProperty("--gap", `${Math.max(12, Math.min(34, 210 / n))}px`);
       const sheets = $$(".sheet", stack);
-      const shapesOf = sh => $$("path, circle, ellipse, rect, polygon", sh).filter(s => !s.closest('[data-role="stage"]'));
+      const shapesOf = sh => $$("path, circle, ellipse, rect, polygon, use", sh).filter(s => !s.closest('[data-role="stage"]') && !s.closest("defs"));
       const shapes = sheets.flatMap(shapesOf);
       const im = await loadImg(c.input);
       [pix, pixS].forEach(cv => { const x = cv.getContext("2d"); x.clearRect(0, 0, 24, 24); if (im) x.drawImage(im, 0, 0, 24, 24); });
@@ -266,7 +266,7 @@
     const vb = st.svg.viewBox.baseVal, r = 2.1 * (vb && vb.width ? vb.width : 256) / 256;
     const g = mk("g", { class: "pts" }); st.nPts = 0;
     $$("path,polygon,polyline,circle,ellipse,rect", st.svg).forEach(s => {
-      if (s.closest('[data-role="stage"]') || s.closest(".pts")) return;
+      if (s.closest('[data-role="stage"]') || s.closest(".pts") || s.closest("defs")) return;
       const sub = mk("g", s.getAttribute("transform") ? { transform: s.getAttribute("transform") } : {});
       anchorsOf(s).forEach(p => {
         if (!isFinite(p.x) || !isFinite(p.y)) return;
