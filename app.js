@@ -366,7 +366,7 @@
       if (!file || !file.type.startsWith("image/")) { status.textContent = "That file is not an image. Choose a PNG, JPG or WebP."; return; }
       if (file.size > 25 * 1024 * 1024) { status.textContent = "That image is over 25 MB. Choose a smaller one."; return; }
       const mode = (document.querySelector('input[name="mode"]:checked') || {}).value || "auto";
-      status.textContent = `Converting ${file.name}… Icons take a few seconds, photos up to two minutes.`;
+      status.textContent = `Converting ${file.name}… Icons take a few seconds, detailed images and photos up to four minutes.`;
       drop.classList.add("busy"); input.disabled = true;
       try {
         const body = await shrink(file);
