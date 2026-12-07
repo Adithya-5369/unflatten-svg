@@ -347,16 +347,34 @@
       $(".drop-title", drop).textContent = "Runs on your machine"; $("#drop-sub").textContent = "Start the local converter to upload.";
       return;
     }
+    // big photos are scaled down in the browser first: the converter works at about 1000 px anyway, and hosted
+    // servers refuse uploads over 4.5 MB before the converter even sees them
+    async function shrink(file, side = 1600) {
+      if (file.size <= 1.5 * 1024 * 1024) return file;
+      try {
+        const bmp = await createImageBitmap(file);
+        const s = Math.min(1, side / Math.max(bmp.width, bmp.height));
+        const c = document.createElement("canvas"); c.width = Math.round(bmp.width * s); c.height = Math.round(bmp.height * s);
+        c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+        const type = file.type === "image/png" ? "image/png" : "image/jpeg";
+        let blob = await new Promise(res => c.toBlob(res, type, 0.92));
+        if (blob && blob.size > 4 * 1024 * 1024) blob = await new Promise(res => c.toBlob(res, "image/jpeg", 0.9));
+        return blob && blob.size < file.size ? blob : file;
+      } catch (e) { return file; }
+    }
     async function go(file) {
       if (!file || !file.type.startsWith("image/")) { status.textContent = "That file is not an image. Choose a PNG, JPG or WebP."; return; }
-      if (file.size > 10 * 1024 * 1024) { status.textContent = "That image is over 10 MB. Choose a smaller one."; return; }
+      if (file.size > 25 * 1024 * 1024) { status.textContent = "That image is over 25 MB. Choose a smaller one."; return; }
       const mode = (document.querySelector('input[name="mode"]:checked') || {}).value || "auto";
-      status.textContent = `Converting ${file.name}…`;
+      status.textContent = `Converting ${file.name}… Icons take a few seconds, photos up to two minutes.`;
       drop.classList.add("busy"); input.disabled = true;
       try {
-        const r = await fetch(api(`vectorize?mode=${encodeURIComponent(mode)}`), { method: "POST", body: file });
+        const body = await shrink(file);
+        let r;
+        try { r = await fetch(api(`vectorize?mode=${encodeURIComponent(mode)}`), { method: "POST", body, headers: { "Content-Type": body.type || "application/octet-stream" } }); }
+        catch (e) { throw new Error("The converter did not answer in time. Try a simpler or smaller image, or try again in a minute."); }
         const j = await r.json().catch(() => ({}));   // hosts such as Vercel refuse big uploads with plain text
-        if (!r.ok) throw new Error(j.error || (file.size > 4.5 * 1024 * 1024 ? "That image is too big for this server. Choose one under 4.5 MB." : "The converter could not read this image."));
+        if (!r.ok) throw new Error(j.error || (body.size > 4.5 * 1024 * 1024 ? "That image is too big for this server. Choose one under 4.5 MB." : r.status >= 500 ? "The converter took too long on this image. Try a simpler or smaller one." : "The converter could not read this image."));
         const id = `upload_${Date.now()}`;
         CASES.unshift({ id, title: file.name.replace(/\.[^.]+$/, "").slice(0, 28), level: "upload", kind: j.kind, input: URL.createObjectURL(file), ours_svg: j.svg,
           meta: { kind: j.kind, layers: j.layers, shapes: j.shapes, colours: j.colours, sec: j.sec } });
