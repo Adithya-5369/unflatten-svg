@@ -13,6 +13,7 @@ Two-tone line art goes to LineArtLayering (border / rings / text band / emblem p
 """
 from __future__ import annotations
 from typing import Dict, List
+import re
 import cv2
 import numpy as np
 from skimage.color import rgb2lab
@@ -20,6 +21,45 @@ from skimage.color import rgb2lab
 from .flat import FlatSemanticLayering, _adjacency
 from .designer import palette_labels
 from .lineart import _hex, _fill_holes
+
+K3_ = np.ones((3, 3), np.uint8)
+
+
+def _circle_ransac(P, iters=400, tol=1.2, seed=0):
+    """circle through most of the points (outliers: edges of other shapes) -> (cx, cy, r) or None"""
+    if len(P) < 20:
+        return None
+    rng = np.random.default_rng(seed)
+    best, bn = None, 0
+    for _ in range(iters):
+        a, b, c = P[rng.choice(len(P), 3, replace=False)]
+        d = 2 * (a[0] * (b[1] - c[1]) + b[0] * (c[1] - a[1]) + c[0] * (a[1] - b[1]))
+        if abs(d) < 1e-6:
+            continue
+        sa, sb, sc = (a ** 2).sum(), (b ** 2).sum(), (c ** 2).sum()
+        cx = (sa * (b[1] - c[1]) + sb * (c[1] - a[1]) + sc * (a[1] - b[1])) / d
+        cy = (sa * (c[0] - b[0]) + sb * (a[0] - c[0]) + sc * (b[0] - a[0])) / d
+        r = float(np.hypot(a[0] - cx, a[1] - cy))
+        if r < 4:
+            continue
+        n = int((np.abs(np.hypot(P[:, 0] - cx, P[:, 1] - cy) - r) < tol).sum())
+        if n > bn:
+            best, bn = (cx, cy, r), n
+    if best is None:
+        return None
+    cx, cy, r = best
+    for _ in range(2):                                            # least squares on the inliers
+        Q = P[np.abs(np.hypot(P[:, 0] - cx, P[:, 1] - cy) - r) < tol]
+        if len(Q) < 10:
+            break
+        A = np.c_[Q[:, 0], Q[:, 1], np.ones(len(Q))]
+        s_, *_ = np.linalg.lstsq(A, -(Q ** 2).sum(1), rcond=None)
+        cx, cy = -s_[0] / 2, -s_[1] / 2
+        r2 = cx * cx + cy * cy - s_[2]
+        if r2 <= 16:
+            return None
+        r = float(np.sqrt(r2))
+    return float(cx), float(cy), r
 
 
 def _tag_mask(tag: str, W: int, H: int) -> np.ndarray:
@@ -331,6 +371,135 @@ class ProgressiveDesignerLayering(FlatSemanticLayering):
                 st["kinds"][f"background_{kind}"] = st["kinds"].get(f"background_{kind}", 0) + 1
 
 
+    def _lift_for_primitives(self, regs, made, order, st, bg=None):
+        """a big shape whose visible edge is a circle or an ellipse (a sun, a moon, a plate) is drawn as that whole
+        primitive. Small pieces that the order put BEHIND it but that lie inside the primitive (mist streaks, highlights,
+        petals across the sun) are really in front of it: they move to just after it, drawn exactly as seen. Then the
+        primitive covers nothing that is still visible, and the shape synthesis below accepts it. Bare canvas showing
+        inside the primitive (white streaks across a red sun) becomes such a piece too, in the canvas colour."""
+        from skimage.measure import find_contours
+        H, W = regs[0]["mask"].shape
+        owner = np.full((H, W), -1, np.int32)                      # region shown at each pixel (-1: bare canvas)
+        for k in order:
+            owner[regs[k]["mask"]] = k
+        gid = {k: g for g in made for k in g["members"]}
+        lifted_all = set()
+        for k in sorted(order, key=lambda k: -regs[k]["area"]):
+            r = regs[k]
+            if r["area"] < max(1500, 0.01 * H * W) or "opacity" in r or k in lifted_all:
+                continue
+            pos = {q: i for i, q in enumerate(order)}
+            earlier = np.zeros(len(regs) + 1, bool)                 # index o + 1 (canvas at 0)
+            earlier[0] = True
+            for q in order[:pos[k]]:
+                earlier[q + 1] = True
+            forbid = earlier[owner + 1]
+            must = r["mask"]
+            m = np.pad(must.astype(np.float32), 2)
+            loops = [c[:, ::-1] - 2 for c in find_contours(m, 0.5) if len(c) >= 8]
+            if not loops:
+                continue
+            pts = np.concatenate(loops)
+            near = cv2.dilate(forbid.astype(np.uint8), K3_, iterations=2).astype(bool)
+            ix = np.clip(np.round(pts[:, 0]).astype(int), 0, near.shape[1] - 1)
+            iy = np.clip(np.round(pts[:, 1]).astype(int), 0, near.shape[0] - 1)
+            edge = pts[near[iy, ix]]                                # the visible edge: where it meets earlier shapes
+            if len(edge) < 30:
+                continue
+            best = None
+            yy, xx = np.mgrid[0:H, 0:W]
+            for kind, e in (("circle", _circle_ransac(pts)), ("ellipse", self._ellipse_ransac(pts, iters=400, tol=1.2)[0])):
+                if e is None:
+                    continue
+                if kind == "circle":
+                    cx, cy, rr = e
+                    R = (xx - cx) ** 2 + (yy - cy) ** 2 <= rr * rr
+                    d_rim = np.abs(np.hypot(pts[:, 0] - cx, pts[:, 1] - cy) - rr)
+                    ang = np.arctan2(pts[:, 1] - cy, pts[:, 0] - cx)
+                    big = rr
+                else:
+                    cx, cy, A, B, a = e
+                    R = self._ell_mask((cx, cy, A, B, a), (H, W))
+                    t = np.radians(a); dx, dy = pts[:, 0] - cx, pts[:, 1] - cy
+                    u, v = dx * np.cos(t) + dy * np.sin(t), -dx * np.sin(t) + dy * np.cos(t)
+                    ea, eb = max(A / 2, 1e-3), max(B / 2, 1e-3)
+                    d_rim = np.abs(np.sqrt((u / ea) ** 2 + (v / eb) ** 2) - 1) * np.sqrt(ea * eb)
+                    t = np.radians(a)
+                    dx, dy = pts[:, 0] - cx, pts[:, 1] - cy
+                    ang = np.arctan2(-dx * np.sin(t) + dy * np.cos(t), dx * np.cos(t) + dy * np.sin(t))
+                    big = max(A, B) / 2
+                if big > 0.75 * max(H, W):                        # a huge arc imitating a straight pts
+                    continue
+                on = d_rim < 1.5
+                # the visible pts must run along the rim for at least half of it (not one short arc)
+                cover = len(np.unique(((ang[on] + np.pi) / (2 * np.pi) * 36).astype(int) % 36)) / 36
+                if cover < 0.5 or on.sum() < 40:
+                    continue
+                if (must & ~R).sum() > 0.01 * r["area"]:          # the primitive must hold the whole visible shape
+                    continue
+                band = R & ~cv2.erode(R.astype(np.uint8), K3_, iterations=3).astype(bool)   # just inside the rim
+                rim_forbid = float((band & forbid).sum()) / max(1, int(band.sum()))
+                if rim_forbid > 0.2:                              # mostly bare canvas just inside the rim: the primitive
+                    continue                                      # is bigger than the shape, not a shape partly hidden
+                spill = forbid & cv2.erode(R.astype(np.uint8), K3_, iterations=2).astype(bool)
+                who = owner[spill]
+                lift, ok = [], True
+                canvas_in = forbid & R & (owner < 0)
+                for o, n in zip(*np.unique(who, return_counts=True)):
+                    if n < 3:
+                        continue
+                    if o < 0:                                     # bare canvas inside: streaks in front, or not a sun
+                        if bg is None or canvas_in.sum() > 0.3 * R.sum() or r["area"] < 0.4 * R.sum():
+                            ok = False; break
+                        lift.append(-1)
+                        continue
+                    q = regs[o]
+                    inside = (q["mask"] & R).sum() / max(1, q["area"])
+                    if inside < 0.85 or q["area"] > 0.3 * r["area"] or o in lifted_all:
+                        ok = False; break
+                    lift.append(int(o))
+                if ok:
+                    f_ = lambda v: f"{v:.1f}".rstrip("0").rstrip(".")
+                    if kind == "circle":
+                        tag = f'<circle cx="{f_(cx + .5)}" cy="{f_(cy + .5)}" r="{f_(rr)}"'
+                    else:
+                        rot = f' transform="rotate({f_(a)} {f_(cx + .5)} {f_(cy + .5)})"' if abs(a) % 180 > 0.5 else ""
+                        tag = f'<ellipse cx="{f_(cx + .5)}" cy="{f_(cy + .5)}" rx="{f_(A / 2)}" ry="{f_(B / 2)}"{rot}'
+                if ok and (best is None or len(lift) < len(best[1])):
+                    best = (kind, lift, R, tag)
+                if ok and kind == "circle":
+                    break
+            if best is None or not best[1]:
+                continue
+            kind, lift, R, tag = best
+            if -1 in lift:                                        # the canvas seen inside: a new shape in the canvas colour
+                # it runs a little past the rim (canvas colour over canvas: invisible), so no sliver of the rim shows
+                cm = cv2.dilate(R.astype(np.uint8), K3_, iterations=3).astype(bool) & (owner < 0)
+                ys, xs = np.nonzero(cm)
+                regs.append({"color": bg, "mask": cm, "full": cm.copy(), "draw": cm.copy(), "area": int(cm.sum()),
+                             "farea": int(cm.sum()), "box": (int(xs.min()), int(ys.min()), int(np.ptp(xs) + 1), int(np.ptp(ys) + 1))})
+                owner[cm] = len(regs) - 1
+                lift = [o for o in lift if o >= 0] + [len(regs) - 1]
+                pos[len(regs) - 1] = pos[k] - 0.5
+            lift.sort(key=pos.get)
+            for o in lift:                                        # drawn exactly as seen, now in front of the primitive
+                q = regs[o]
+                q["full"], q["farea"], q["completed"] = q["mask"].copy(), q["area"], None
+                g = gid.pop(o, None)
+                if g is not None:
+                    g["members"] = [x for x in g["members"] if x != o]
+            order = [q for q in order if q not in lift]
+            i = order.index(k) + 1
+            order[i:i] = lift
+            r["full"] = r["full"] | R
+            r["farea"] = int(r["full"].sum())
+            r["completed"] = f"lifted_{kind}"
+            r["prim_tag"] = tag
+            lifted_all |= set(lift) | {k}
+            st["kinds"][f"lifted_{kind}"] = st["kinds"].get(f"lifted_{kind}", 0) + 1
+        made[:] = [g for g in made if g["members"]]
+        return order
+
     def _simplify_layer(self, regs, members, rgb, pal):
         """cluster touching members of similar colour (dE < simplify_de); each cluster of 2+ becomes one shape drawn at
         its first member's place. Returns (new member list with -i-1 for new shape i, new shapes) or (members, [])."""
@@ -427,6 +596,8 @@ class ProgressiveDesignerLayering(FlatSemanticLayering):
         self._after_grouping(regs, groups)
         order, made, dropped = self._arrange(regs, groups)
         self._complete_background(regs, made, order, st_amodal)
+        if getattr(self, "lift_primitives", True) and getattr(self, "shape_synth", False):
+            order = self._lift_for_primitives(regs, made, order, st_amodal, bg)
         if not getattr(self, "bg_group", True):                  # the background surfaces stay whole, but ungrouped
             made = [g for g in made if g.get("kind") != "background"]
         later = np.zeros((H, W), bool)                           # seam-free for the final order
@@ -506,8 +677,18 @@ class ProgressiveDesignerLayering(FlatSemanticLayering):
                 forbid = ((owner < pos[k]) | (later_t & ~r["full"]) | (raw_unc & ~near)) & ~must
                 if not getattr(self, "synth_free", True):          # ablation: no FREE pixels beyond the amodal estimate
                     forbid |= (owner > pos[k]) & ~(r["full"] | must)
+                res = None
+                if "prim_tag" in r and not late():          # the known primitive (a sun behind its streaks), if it holds
+                    pm = _tag_mask(r["prim_tag"], W, H)
+                    miss_p = must & ~pm
+                    if miss_p.sum() <= 0.03 * must.sum() + 5 and (forbid & pm).sum() <= 0.002 * must.sum() + 10:
+                        kind_p = r["prim_tag"][1:r["prim_tag"].index(" ")]
+                        res = {"kind": kind_p, "tag": r["prim_tag"], "nodes": 1, "err": float(miss_p.sum())}
+                        if miss_p.sum() >= 6:                   # visible bits just past the rim: a small patch
+                            res["residual"] = cv2.dilate(miss_p.astype(np.uint8), np.ones((3, 3), np.uint8)).astype(bool) & ~forbid
                 try:
-                    res = None if late() else synth_shape(must, forbid, r["full"] | must, hard=unc & near)
+                    if res is None:
+                        res = None if late() else synth_shape(must, forbid, r["full"] | must, hard=unc & near)
                 except Exception:
                     res = None
                 if res:
@@ -590,6 +771,35 @@ class ProgressiveDesignerLayering(FlatSemanticLayering):
         def err_of(lines):
             return np.linalg.norm(rgb2lab(render_svg(svg_now(lines), W)) - tlab, axis=2)
 
+        # readable layer names (as in a designer's file): generic layers are named by their main colour and form,
+        # "red circle", "black shapes", "pink and white shapes"; text, rings, figures and the background keep their role
+        if getattr(self, "name_layers", True):
+            from .tidy import colour_name
+            used = {}
+            for it in items:
+                if it["label"] not in ("object", "details", "assembly"):
+                    continue
+                area = {}
+                for k in it["members"]:
+                    rk = regs[k]
+                    c = rk.get("solid", pal[rk["color"]] if rk.get("color") is not None else (0, 0, 0))
+                    nmc = colour_name(np.asarray(c, float))
+                    area[nmc] = area.get(nmc, 0) + int(rk["mask"].sum())
+                cols = sorted(area, key=area.get, reverse=True)
+                if not cols:
+                    continue
+                kinds = {regs[k].get("synth", {}).get("kind") for k in it["members"]}
+                form = {"circle": "circle", "ellipse": "oval", "rect": "box", "rounded_rect": "rounded box"}
+                if len(it["members"]) == 1 and len(kinds) == 1 and next(iter(kinds)) in form:
+                    what = form[next(iter(kinds))]
+                else:
+                    what = "shape" if len(it["members"]) == 1 else "shapes"
+                tot = sum(area.values())
+                name = f"{cols[0]} and {cols[1]} {what}" if len(cols) > 1 and area[cols[1]] >= 0.3 * tot else f"{cols[0]} {what}"
+                base = re.sub(r"[^a-z0-9]+", "_", name).strip("_")
+                used[base] = used.get(base, 0) + 1
+                it["id"] = base if used[base] == 1 else f"{base}_{used[base]}"
+                it["label"] = name.replace(" ", "_")
         finished = np.zeros((H, W), bool)                         # pixels owned by layers already built
         e_prev = None                                             # error map of the canvas so far (guard)
         n_guard = 0

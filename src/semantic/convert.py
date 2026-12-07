@@ -97,6 +97,19 @@ def _two_tone(rgb):
     border = np.concatenate([rgb[0], rgb[-1], rgb[:, 0], rgb[:, -1]]).astype(float)
     b = np.median(border, 0)
     paper, ink = t
+    # a third tone (shades of the ink colour, a second grey) is not anti-aliasing: pixels far from both colours may
+    # only sit on the thin edge between them, never fill areas of their own
+    import cv2
+    from skimage.color import rgb2lab
+    lab = rgb2lab(rgb)
+    to_lab = lambda c: rgb2lab(np.asarray(c, float).reshape(1, 1, 3) / 255.0)[0, 0]
+    dp, di = np.linalg.norm(lab - to_lab(paper), axis=2), np.linalg.norm(lab - to_lab(ink), axis=2)
+    far = np.minimum(dp, di) > 12
+    inkm = (di < dp).astype(np.uint8)
+    edge = cv2.morphologyEx(inkm, cv2.MORPH_GRADIENT, np.ones((3, 3), np.uint8))
+    edge = cv2.dilate(edge, np.ones((3, 3), np.uint8)).astype(bool)
+    if (far & ~edge).mean() > 0.01:
+        return None
     if np.linalg.norm(ink - b) < np.linalg.norm(paper - b):
         paper, ink = ink, paper
     return paper, ink
@@ -184,7 +197,7 @@ def describe(svg) -> Dict:
     """what the SVG holds: layers (top-level groups / shapes, background excluded), shapes, colours, size"""
     from lxml import etree
     root = etree.fromstring(svg.encode("utf-8"))
-    shapes = [e for e in root.iter() if isinstance(e.tag, str) and e.tag.split("}")[-1] in ("path", "circle", "ellipse", "rect", "polygon")]
+    shapes = [e for e in root.iter() if isinstance(e.tag, str) and e.tag.split("}")[-1] in ("path", "circle", "ellipse", "rect", "polygon", "use")]
     shapes = [e for e in shapes if not any(a.get("data-role") == "stage" for a in e.iterancestors())]
 
     def layer_nodes(node):
@@ -255,6 +268,17 @@ def convert(data: bytes, mode: str = "auto", fast: bool = False, deadline: float
                     svg = gen.generate(rgb)["svg"]
                 finally:
                     gen.deadline = gen.progress = None
+        # designer-ready code: repeated shapes drawn once and reused, shorter path data (the picture stays the same)
+        motifs = {"motifs": 0, "copies": 0}
+        if kind != "mono" and (deadline is None or time.time() < deadline):
+            from .tidy import reuse_motifs
+            say("Finding repeated shapes")
+            try:
+                svg, motifs = reuse_motifs(svg)
+            except Exception:
+                pass
+        from .tidy import compact_paths
+        svg = compact_paths(svg)
         if box is not None:
             svg = place_on_page(svg, box, bg, W0, H0)
         else:                                          # display size = the input's size (coordinates may be finer)
@@ -265,7 +289,7 @@ def convert(data: bytes, mode: str = "auto", fast: bool = False, deadline: float
         sec = time.time() - t0
     out = {"svg": svg, "kind": kind, "detected": info["kind"], "style": info.get("style"), "sec": round(sec, 2),
            "width": W0, "height": H0,
-           "cropped": list(box) if box else None, "transparent": transparent}
+           "cropped": list(box) if box else None, "transparent": transparent, "motifs": motifs["motifs"], "copies": motifs["copies"]}
     out.update(describe(svg))
     return out
 
