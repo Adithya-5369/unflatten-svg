@@ -155,6 +155,8 @@ def _bezier_d(pts: np.ndarray, nd: int = 1) -> str:
 def _elements(svg: str):
     """(start, end, tag, fill) of every top-level drawable path/polygon/circle/ellipse/rect element"""
     for m in re.finditer(r'<(path|polygon|circle|ellipse|rect)\b([^>]*?)/>', svg):
+        if " stroke-width=" in m.group(2):
+            continue
         yield m.start(), m.end(), m.group(0), _attr(m.group(2), "fill")
 
 

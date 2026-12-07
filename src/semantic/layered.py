@@ -16,6 +16,7 @@ from typing import Dict, List
 import re
 import cv2
 import numpy as np
+from .shape_synth import paint
 from skimage.color import rgb2lab
 
 from .flat import FlatSemanticLayering, _adjacency
@@ -67,7 +68,8 @@ def _tag_mask(tag: str, W: int, H: int) -> np.ndarray:
     import io
     import cairosvg
     from PIL import Image
-    svg = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}">{tag} fill="#000"/></svg>'
+    from .shape_synth import paint
+    svg = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}">{paint(tag, "#000")}/></svg>'
     return np.array(Image.open(io.BytesIO(cairosvg.svg2png(bytestring=svg.encode()))).convert("RGBA"))[..., 3] >= 250   # partly covered edge pixels stay the back shape's job
 
 
@@ -721,7 +723,7 @@ class ProgressiveDesignerLayering(FlatSemanticLayering):
                         _exact[key] = None
                 fx = _exact[key]
                 if fx and "residual" not in fx:
-                    return [f'{fx["tag"]} id="{sid}"{am} data-shape="{fx["kind"]}" fill="{fill}"/>']
+                    return [paint(f'{fx["tag"]} id="{sid}"{am} data-shape="{fx["kind"]}"', fill) + "/>"]
             d = None
             if getattr(self, "clean_outline", True):         # exact lines + fitted curves, edges read from the input
                 try:
@@ -741,7 +743,7 @@ class ProgressiveDesignerLayering(FlatSemanticLayering):
                 if not tight and "synth" in regs[k]:
                     sy = regs[k]["synth"]
                     am = f' data-amodal="{regs[k]["completed"]}"' if regs[k].get("completed") else ""
-                    out.append(f'{sy["tag"]} id="shape_{k}"{am} data-shape="{sy["kind"]}" fill="{self._fill(regs[k], pal, defs)}"/>')
+                    out.append(paint(f'{sy["tag"]} id="shape_{k}"{am} data-shape="{sy["kind"]}"', self._fill(regs[k], pal, defs)) + "/>")
                     if "residual" in sy:                   # small visible patches the primitive does not reach
                         dr = smooth_path_d(sy["residual"])
                         if dr:
