@@ -286,9 +286,9 @@ def _fit_free(P, w, u, t1=None, t2=None):
     rhs = rhs - base
     A = np.stack([c.reshape(-1) for c in cols], 1) * np.repeat(sw, 2)[:, None]
     y = rhs.reshape(-1) * np.repeat(sw, 2)
-    if np.linalg.matrix_rank(A) < A.shape[1]:
+    x, _, rank, _ = np.linalg.lstsq(A, y, rcond=None)       # lstsq reports the rank itself: one SVD, not two
+    if rank < A.shape[1]:
         return None
-    x, *_ = np.linalg.lstsq(A, y, rcond=None)
     v = dict(zip(names, x))
     c1 = np.array([v["1x"], v["1y"]]) if t1 is None else P[0] + max(v["1a"], 0.0) * t1
     c2 = np.array([v["2x"], v["2y"]]) if t2 is None else P[-1] + max(v["2a"], 0.0) * t2

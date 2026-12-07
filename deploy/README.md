@@ -45,9 +45,9 @@ Limits to know:
 
 - Uploads up to **4.5 MB** (Vercel's own limit; the page says so when an image is bigger).
 - A conversion takes about twice as long as on a laptop (around 25 s for the examples), and the first request
-  after a quiet spell adds about 10 s while the function starts. A conversion may run up to 300 s. Photos and very
-  busy images get a quicker poster redraw (`convert(..., fast=True)`: smaller palette, larger minimum piece), and
-  the page scales big photos down before upload.
+  after a quiet spell adds about 10 s while the function starts. A conversion may run up to 300 s. After 230 s of
+  careful fitting (`UNFLATTEN_BUDGET`) the remaining shapes are traced directly instead of fitted and checked, so
+  photos and very detailed images still answer within the limit. The page scales big photos down before upload.
 - The Python dependencies (numpy, scipy, scikit-image, OpenCV) come close to Vercel's 500 MB Python limit, so
   keep new runtime dependencies out of `requirements.txt` (research ones go in `requirements-research.txt`).
 - `website/config.js` sends uploads from the GitHub Pages copy to https://unflatten-svg.vercel.app.
