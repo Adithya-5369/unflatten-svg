@@ -87,6 +87,17 @@ def flatten_inks(rgb: np.ndarray) -> Tuple[Optional[np.ndarray], Dict]:
     # colours off every ink may only be thin edge bands (halos, anti-aliasing), never areas of their own (mist, shading)
     far = (dmin > 12).astype(np.uint8)
     wide = cv2.erode(far, np.ones((5, 5), np.uint8))
+    if wide.mean() > 0.002 and len(inks) < MAX_INKS:
+        # an ink with little flat interior of its own (thin red strokes, smeared by JPEG colour blur) still fills
+        # areas wider than any halo: add the colours of those areas as inks and look again
+        extra = [e for e in _inks(lab[wide > 0], 0.05) if np.linalg.norm(inks - e, axis=1).min() > 25]
+        if len(extra):           # (a really different colour: JPEG blotches of a known ink are not inks)
+            inks = np.concatenate([inks, extra])[:MAX_INKS]
+            d = np.stack([np.linalg.norm(lab - k, axis=2) for k in inks], 0)
+            near, dmin = np.argmin(d, 0), np.min(d, 0)
+            far = (dmin > 12).astype(np.uint8)
+            wide = cv2.erode(far, np.ones((5, 5), np.uint8))
+            info["inks"] = int(len(inks))
     info["off_ink"] = round(float(far.mean()), 4)
     info["off_ink_wide"] = round(float(wide.mean()), 5)
     if wide.mean() > 0.002:
@@ -186,8 +197,8 @@ def paint(ink_map, size: Tuple[int, int]) -> np.ndarray:
     return cols[out]
 
 
-def worth_cleaning(rgb: np.ndarray, ink_map, min_halo: float = 0.05, max_damage: float = 0.03,
-                   smooth: Optional[np.ndarray] = None) -> Tuple[bool, Dict]:
+def worth_cleaning(rgb: np.ndarray, ink_map, min_halo: float = 0.03, max_damage: float = 0.03,
+                   smooth: Optional[np.ndarray] = None, min_kept: float = 0.9) -> Tuple[bool, Dict]:
     """clean only a dirty picture, and never at the cost of a real colour.
     halo:   share of the pixels just beside each edge that are far from their ink (halos, ringing, jpeg noise);
             a clean drawing has almost none (<= 0.012 on the website examples, 0.156 on an upscaled logo);
@@ -207,7 +218,22 @@ def worth_cleaning(rgb: np.ndarray, ink_map, min_halo: float = 0.05, max_damage:
     band = edge & ~edge1
     halo = float((d[band] > 10).mean()) if band.any() else 0.0
     damage = float((ds[~edge] > 6).mean()) if (~edge).any() else 0.0
-    return (halo >= min_halo and damage <= max_damage), {"halo": round(halo, 3), "damage": round(damage, 4)}
+    # kept: of the pixels that clearly belong to an ink (thin strokes included, which "damage" does not see), the
+    # share that the ink still covers; the worst ink counts. A branch or a butterfly painted over drops it.
+    ls, lp = _lab(rgb if smooth is None else smooth), _lab(painted)
+    ck = _lab(cols[None].astype(np.uint8))[0]
+    dk = np.stack([np.linalg.norm(ls - k, axis=2) for k in ck])
+    dp = np.stack([np.linalg.norm(lp - k, axis=2) for k in ck]).argmin(0)
+    owner, srt = dk.argmin(0), np.sort(dk, 0)
+    clear = (srt[0] < 20) & (srt[1] > 2 * srt[0] + 10)
+    kept = 1.0
+    for k in range(len(ck)):
+        own = clear & (owner == k)
+        if own.sum() >= max(20, 0.0005 * H * W):
+            got = cv2.dilate((dp == k).astype(np.uint8), k3) > 0
+            kept = min(kept, float((own & got).sum() / own.sum()))
+    ok = halo >= min_halo and damage <= max_damage and kept >= min_kept
+    return ok, {"halo": round(halo, 3), "damage": round(damage, 4), "kept": round(kept, 3)}
 
 
 def prepare_flat(rgb: np.ndarray) -> Tuple[Optional[Tuple[np.ndarray, np.ndarray]], Dict]:
@@ -221,9 +247,10 @@ def prepare_flat(rgb: np.ndarray) -> Tuple[Optional[Tuple[np.ndarray, np.ndarray
     it still tells where the letters are."""
     H, W = rgb.shape[:2]
     smooth = None
+    first = None
     info: Dict = {"flat": False, "clean": False}
     for s in (1, 2, 3):
-        if min(H, W) / s < 96:
+        if s > 1 and min(H, W) / s < 64:
             break
         for name in (("as-is", "denoised") if s == 1 else ("denoised",)):
             if name == "denoised" and smooth is None:
@@ -234,8 +261,12 @@ def prepare_flat(rgb: np.ndarray) -> Tuple[Optional[Tuple[np.ndarray, np.ndarray
             m, info = flatten_inks(a)
             if m is None:
                 continue
-            ok, why = worth_cleaning(rgb, m, smooth=smooth if smooth is not None else cv2.pyrMeanShiftFiltering(rgb, 6, 18))
+            if smooth is None:
+                smooth = cv2.pyrMeanShiftFiltering(rgb, 6, 18)
+            ok, why = worth_cleaning(rgb, m, smooth=smooth)
             info.update(why, clean=ok, prep=name if s == 1 else f"{name} at 1/{s}")
-            return m, info
-    info["clean"] = False
-    return None, info
+            if ok or why["halo"] < 0.03:         # cleaned; or already clean (nothing to fix): stop here
+                return m, info
+            if first is None:                    # dirty, but this try would lose something: try the next way
+                first = (m, info)
+    return first if first is not None else (None, {**info, "clean": False})
