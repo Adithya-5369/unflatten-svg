@@ -65,6 +65,30 @@ class Handler(SimpleHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(b)
 
+    def _stream(self, data, mode):
+        """NDJSON while it works: {"status", "t", "svg"?} lines, then {"result"} or {"error"}"""
+        import time
+        from src.semantic.convert import convert
+        self.send_response(200)
+        self.send_header("Content-Type", "application/x-ndjson")
+        self.send_header("Cache-Control", "no-store")
+        self._cors()
+        self.end_headers()
+        t0 = time.time()
+
+        def line(obj):
+            self.wfile.write((json.dumps(obj) + "\n").encode())
+            self.wfile.flush()
+
+        def progress(text, svg=None):
+            line({"status": text, "t": round(time.time() - t0, 1), **({"svg": svg} if svg else {})})
+
+        line({"status": "Received the image", "t": 0})
+        try:
+            line({"result": convert(data, mode if mode in MODES else "auto", progress=progress)})
+        except Exception as e:
+            line({"error": f"Could not convert this image ({type(e).__name__}). Try a PNG or JPG."})
+
     def end_headers(self):
         self.send_header("X-Content-Type-Options", "nosniff")
         super().end_headers()
@@ -94,10 +118,13 @@ class Handler(SimpleHTTPRequestHandler):
         if not 0 < n <= MAX_BYTES:
             return self._json(413, {"error": "Send one image up to 10 MB."})
         data = self.rfile.read(n)
-        mode = parse_qs(u.query).get("mode", ["auto"])[0]
+        q = parse_qs(u.query)
+        mode = q.get("mode", ["auto"])[0]
         if not SLOTS.acquire(timeout=QUEUE_WAIT):
             return self._json(503, {"error": "The converter is busy. Try again in a moment."})
         try:
+            if q.get("stream", ["0"])[0] == "1":
+                return self._stream(data, mode)
             return self._json(200, vectorize(data, mode))
         except Exception as e:
             return self._json(400, {"error": f"Could not convert this image ({type(e).__name__}). Try a PNG or JPG."})

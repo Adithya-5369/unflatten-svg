@@ -397,8 +397,26 @@ class ProgressiveDesignerLayering(FlatSemanticLayering):
 
         def late():
             return deadline is not None and time.time() > deadline
+        # progress (a callable, set by servers that stream status): say(text, svg=partial picture so far)
+        progress = getattr(self, "progress", None)
+        sent = [0.0]
+
+        def say(text, svg=None, force=False):
+            if progress is None:
+                return
+            now = time.time()
+            if svg is not None and not force and now - sent[0] < 4.0:   # a partial picture at most every 4 s
+                svg = None
+            if svg is not None:
+                sent[0] = now
+            try:
+                progress(text, svg)
+            except Exception:
+                pass
         H, W = rgb.shape[:2]
+        say("Reading colours")
         regs, pal, bg, st_amodal = self._build(rgb)
+        say(f"Found {len(regs)} colour regions, grouping them into objects")
         if not regs:                                             # nothing but the canvas colour
             svg = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}">'
                    f'<rect x="0" y="0" width="{W}" height="{H}" fill="{_hex(pal[bg])}"/></svg>')
@@ -467,7 +485,10 @@ class ProgressiveDesignerLayering(FlatSemanticLayering):
                 return _tag_mask(f'<path d="{d}"', W, H) if d else np.zeros((H, W), bool)
 
             k3 = np.ones((5, 5), np.uint8)
-            for k in reversed(order):
+            say(f"Drawing {len(order)} shapes as whole geometry")
+            for i_s, k in enumerate(reversed(order)):
+                if i_s and i_s % 10 == 0:
+                    say(f"Drawing shape {i_s} of {len(order)}")
                 r = regs[k]
                 if "opacity" in r:
                     continue
@@ -668,6 +689,7 @@ class ProgressiveDesignerLayering(FlatSemanticLayering):
             if getattr(self, "guard", False) and not late():
                 e_prev = err_of([])
             trace.append({"t": t + 1, "svg": svg_now(), "layer": it["id"]})
+            say(f"Built layer {t + 1} of {len(items)}", svg=trace[-1]["svg"])
             log.append({"step": t + 1, "layer": it["id"], "shapes": len(it["members"]), "dE_before": round(e0, 2),
                         "detail_shapes": n_det, "dE_after": round(e1, 2),
                         "amodal": sorted({regs[k]["completed"] for k in it["members"] if regs[k].get("completed")}) if (guarded or {}).get("fix") != "visible_only" else [],

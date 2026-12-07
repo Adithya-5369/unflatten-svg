@@ -362,6 +362,46 @@
         return blob && blob.size < file.size ? blob : file;
       } catch (e) { return file; }
     }
+    // the converter answers line by line: {"status", "t", "svg"?} while it works, then {"result"} or {"error"}
+    async function readStream(r, name) {
+      const live = $("#drop-live"), img = $("img", live), bar = $(".drop-live-bar i", live);
+      live.hidden = false; img.removeAttribute("src"); bar.style.width = "4%";
+      const t0 = Date.now(); let last = "Starting", url = null;
+      const show = () => { status.textContent = `${name}: ${last} (${Math.round((Date.now() - t0) / 1000)} s)`; };
+      const tick = setInterval(show, 1000);
+      const ct = r.headers.get("Content-Type") || "";
+      try {
+        if (!ct.includes("ndjson") || !r.body) return await r.json();        // an older server: one JSON answer
+        const reader = r.body.getReader(), dec = new TextDecoder(); let buf = "";
+        for (;;) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buf += dec.decode(value, { stream: true });
+          let i;
+          while ((i = buf.indexOf("\n")) >= 0) {
+            const lineText = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
+            if (!lineText) continue;
+            const m = JSON.parse(lineText);
+            if (m.error) throw new Error(m.error);
+            if (m.result) return m.result;
+            if (m.status) {
+              last = m.status; show();
+              const k = /layer (\d+) of (\d+)/.exec(m.status);
+              if (k) bar.style.width = `${Math.max(8, Math.round(100 * k[1] / k[2]))}%`;
+              else if (/shape (\d+) of (\d+)/.test(m.status)) bar.style.width = "30%";
+              else if (/grouping/.test(m.status)) bar.style.width = "15%";
+            }
+            if (m.svg) {
+              if (url) URL.revokeObjectURL(url);
+              url = URL.createObjectURL(new Blob([m.svg], { type: "image/svg+xml" })); img.src = url;
+            }
+          }
+        }
+        throw new Error("The connection closed before the SVG was finished. Try again, or try a smaller image.");
+      } finally {
+        clearInterval(tick); live.hidden = true; if (url) URL.revokeObjectURL(url);
+      }
+    }
     async function go(file) {
       if (!file || !file.type.startsWith("image/")) { status.textContent = "That file is not an image. Choose a PNG, JPG or WebP."; return; }
       if (file.size > 25 * 1024 * 1024) { status.textContent = "That image is over 25 MB. Choose a smaller one."; return; }
@@ -371,10 +411,13 @@
       try {
         const body = await shrink(file);
         let r;
-        try { r = await fetch(api(`vectorize?mode=${encodeURIComponent(mode)}`), { method: "POST", body, headers: { "Content-Type": body.type || "application/octet-stream" } }); }
+        try { r = await fetch(api(`vectorize?mode=${encodeURIComponent(mode)}&stream=1`), { method: "POST", body, headers: { "Content-Type": body.type || "application/octet-stream" } }); }
         catch (e) { throw new Error("The converter did not answer in time. Try a simpler or smaller image, or try again in a minute."); }
-        const j = await r.json().catch(() => ({}));   // hosts such as Vercel refuse big uploads with plain text
-        if (!r.ok) throw new Error(j.error || (body.size > 4.5 * 1024 * 1024 ? "That image is too big for this server. Choose one under 4.5 MB." : r.status >= 500 ? "The converter took too long on this image. Try a simpler or smaller one." : "The converter could not read this image."));
+        if (!r.ok) {
+          const e = await r.json().catch(() => ({}));   // hosts such as Vercel refuse big uploads with plain text
+          throw new Error(e.error || (body.size > 4.5 * 1024 * 1024 ? "That image is too big for this server. Choose one under 4.5 MB." : r.status >= 500 ? "The converter took too long on this image. Try a simpler or smaller one." : "The converter could not read this image."));
+        }
+        const j = await readStream(r, file.name);
         const id = `upload_${Date.now()}`;
         CASES.unshift({ id, title: file.name.replace(/\.[^.]+$/, "").slice(0, 28), level: "upload", kind: j.kind, input: URL.createObjectURL(file), ours_svg: j.svg,
           meta: { kind: j.kind, layers: j.layers, shapes: j.shapes, colours: j.colours, sec: j.sec } });

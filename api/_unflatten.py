@@ -86,3 +86,38 @@ def vectorize(data: bytes, mode: str = "auto") -> dict:
     import time
     from src.semantic.convert import convert
     return convert(data, mode if mode in MODES else "auto", deadline=time.time() + BUDGET)
+
+
+def stream_vectorize(h, data: bytes, mode: str = "auto"):
+    """the same conversion, answered as NDJSON while it runs: {"status": text, "svg": partial picture or absent} lines,
+    then one {"result": ...} or {"error": ...} line. Lets the page show how far the image has been built."""
+    import time
+    from src.semantic.convert import convert
+    h.send_response(200)
+    h.send_header("Content-Type", "application/x-ndjson")
+    h.send_header("Cache-Control", "no-store")
+    h.send_header("X-Content-Type-Options", "nosniff")
+    h.send_header("X-Accel-Buffering", "no")
+    cors(h)
+    h.end_headers()
+    t0 = time.time()
+
+    def line(obj):
+        h.wfile.write((json.dumps(obj) + "\n").encode())
+        h.wfile.flush()
+
+    def progress(text, svg=None):
+        msg = {"status": text, "t": round(time.time() - t0, 1)}
+        if svg:
+            msg["svg"] = svg
+        line(msg)
+
+    line({"status": "Received the image", "t": 0})
+    try:
+        res = convert(data, mode if mode in MODES else "auto", deadline=time.time() + BUDGET, progress=progress)
+        line({"result": res})
+    except Exception as e:
+        sys.stderr.write(f"convert failed on a {len(data)} byte upload\n")
+        import traceback
+        traceback.print_exc()
+        line({"error": f"Could not convert this image ({type(e).__name__}). Try a PNG or JPG."})
