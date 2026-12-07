@@ -19,6 +19,7 @@ from typing import Dict, Optional
 import numpy as np
 
 TEST_SIDE, LINE_SIDE, WORK_SIDE = 256, 1024, 512
+PREP_SIDE = 1600                     # dirty-input check works on at most this size (mean shift is slow on huge files)
 FLAT_SIDE = 1024                     # flat artwork (few inks) works finer: small text keeps its holes
 MONO_MAX_PIECES = 25                       # two-tone with fewer separate pieces: a glyph / silhouette, one layer
 _lock = threading.Lock()
@@ -238,6 +239,17 @@ def convert(data: bytes, mode: str = "auto", fast: bool = False, deadline: float
     box, bg = content_box(im)
     if box is not None:
         im = im.crop(box)
+    # a dirty upload (halos, JPEG blocks, grain, a blurry upscale; any file type) is redrawn with its real inks before
+    # anything looks at it, so every later step sees clean flat colour
+    pre_map, pre = None, {"flat": False, "clean": False}
+    try:
+        from .flatten import prepare_flat, paint
+        look = im if max(im.size) <= PREP_SIDE else Image.fromarray(_resize(im, PREP_SIDE, 1.0))
+        pre_map, pre = prepare_flat(np.array(look))
+        if pre_map is not None and pre["clean"]:
+            im, jpeg = Image.fromarray(paint(pre_map, im.size)), False
+    except Exception:
+        pre_map, pre = None, {"flat": False, "clean": False}
     small = _resize(im, TEST_SIDE, 1.0)
     with _lock, warnings.catch_warnings():
         warnings.simplefilter("ignore")
@@ -268,14 +280,11 @@ def convert(data: bytes, mode: str = "auto", fast: bool = False, deadline: float
                 # flat artwork (logos, icons): repaint with its few real inks first, halos and specks gone
                 flat = {"flat": False}
                 try:
-                    from .flatten import flatten_inks, paint, worth_cleaning
-                    inkmap, flat = flatten_inks(np.array(im))
+                    from .flatten import paint
+                    inkmap, flat = pre_map, dict(pre)
                     textmap = inkmap                        # the inks also show where the letters are
-                    if inkmap is not None:                  # repaint only a dirty picture, never losing a real colour
-                        ok, why = worth_cleaning(np.array(im), inkmap)
-                        flat.update(why)
-                        if not ok:
-                            inkmap, flat["flat"] = None, False
+                    if inkmap is not None and not flat["clean"]:   # repaint only a dirty picture, never losing a real colour
+                        inkmap, flat["flat"] = None, False
                     if inkmap is not None:
                         # few inks draw fast: work finer, so small text keeps its holes (never above the input's size)
                         side = max(WORK_SIDE, min(FLAT_SIDE, max(im.size)))
@@ -350,7 +359,8 @@ def convert(data: bytes, mode: str = "auto", fast: bool = False, deadline: float
            "width": W0, "height": H0,
            "cropped": list(box) if box else None, "transparent": transparent, "motifs": motifs["motifs"], "copies": motifs["copies"],
            "repeats": repeats["repeats"], "repeat_copies": repeats["copies"],
-           "inks": (flat.get("palette") if flat.get("flat") else None), "text": text_found}
+           "inks": (flat.get("palette") if flat.get("flat") else None), "text": text_found,
+           "cleaned": (pre.get("prep") if pre.get("clean") else None)}
     out.update(describe(svg))
     return out
 

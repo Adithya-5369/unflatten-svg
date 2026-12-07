@@ -186,19 +186,56 @@ def paint(ink_map, size: Tuple[int, int]) -> np.ndarray:
     return cols[out]
 
 
-def worth_cleaning(rgb: np.ndarray, ink_map, min_halo: float = 0.05, max_damage: float = 0.03) -> Tuple[bool, Dict]:
+def worth_cleaning(rgb: np.ndarray, ink_map, min_halo: float = 0.05, max_damage: float = 0.03,
+                   smooth: Optional[np.ndarray] = None) -> Tuple[bool, Dict]:
     """clean only a dirty picture, and never at the cost of a real colour.
     halo:   share of the pixels just beside each edge that are far from their ink (halos, ringing, jpeg noise);
             a clean drawing has almost none (<= 0.012 on the website examples, 0.156 on an upscaled logo);
     damage: share of the inner pixels that would change colour (> 6 dE): a real tone (a page, a shadow band) that
             the inks would merge away."""
     lbl, cols = ink_map
-    painted = paint(ink_map, (rgb.shape[1], rgb.shape[0]))
+    H, W = rgb.shape[:2]
+    painted = paint(ink_map, (W, H))
     d = np.linalg.norm(_lab(rgb) - _lab(painted), axis=2)
+    # damage is judged against a denoised copy when given: grain is not a tone the inks lose
+    ds = d if smooth is None else np.linalg.norm(_lab(smooth) - _lab(painted), axis=2)
+    if lbl.shape != (H, W):
+        lbl = cv2.resize(lbl, (W, H), interpolation=cv2.INTER_NEAREST)
     k3 = np.ones((3, 3), np.uint8)
     edge1 = cv2.morphologyEx(lbl, cv2.MORPH_GRADIENT, k3) > 0
     edge = cv2.dilate(edge1.astype(np.uint8), np.ones((5, 5), np.uint8)) > 0
     band = edge & ~edge1
     halo = float((d[band] > 10).mean()) if band.any() else 0.0
-    damage = float((d[~edge] > 6).mean()) if (~edge).any() else 0.0
+    damage = float((ds[~edge] > 6).mean()) if (~edge).any() else 0.0
     return (halo >= min_halo and damage <= max_damage), {"halo": round(halo, 3), "damage": round(damage, 4)}
+
+
+def prepare_flat(rgb: np.ndarray) -> Tuple[Optional[Tuple[np.ndarray, np.ndarray]], Dict]:
+    """get a dirty upload ready before anything is drawn, whatever its file type (a PNG can hold an upscaled or
+    re-saved JPEG picture just as well). Tries, in order, until the picture reads as flat artwork:
+      the picture as it is;  denoised (mean shift: grain and JPEG blocks settle into flat areas, edges stay);
+      denoised at 1/2 and 1/3 size (a blurry upscale: its wide soft edges become sharp again at its real size).
+    Returns the ink map (any of those sizes; paint() draws it back at full size) and info; info["clean"] says whether
+    the picture is dirty enough to be repainted with its inks (halos beside the edges) and nothing real is lost (no
+    inner area changes colour, judged against the denoised copy). The ink map is returned even when not cleaning:
+    it still tells where the letters are."""
+    H, W = rgb.shape[:2]
+    smooth = None
+    info: Dict = {"flat": False, "clean": False}
+    for s in (1, 2, 3):
+        if min(H, W) / s < 96:
+            break
+        for name in (("as-is", "denoised") if s == 1 else ("denoised",)):
+            if name == "denoised" and smooth is None:
+                smooth = cv2.pyrMeanShiftFiltering(rgb, 6, 18)
+            a = rgb if name == "as-is" else smooth
+            if s > 1:
+                a = cv2.resize(a, (round(W / s), round(H / s)), interpolation=cv2.INTER_AREA)
+            m, info = flatten_inks(a)
+            if m is None:
+                continue
+            ok, why = worth_cleaning(rgb, m, smooth=smooth if smooth is not None else cv2.pyrMeanShiftFiltering(rgb, 6, 18))
+            info.update(why, clean=ok, prep=name if s == 1 else f"{name} at 1/{s}")
+            return m, info
+    info["clean"] = False
+    return None, info
