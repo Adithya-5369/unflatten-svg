@@ -270,6 +270,15 @@ def convert(data: bytes, mode: str = "auto", fast: bool = False, deadline: float
                     gen.deadline = gen.progress = None
         # designer-ready code: repeated shapes drawn once and reused, shorter path data (the picture stays the same)
         motifs = {"motifs": 0, "copies": 0}
+        # repeated objects (blossoms, flowers) rebuilt as shapes: one template, a <use> per copy, measured on the input
+        repeats = {"repeats": 0, "copies": 0}
+        if kind == "layered" and (deadline is None or time.time() < deadline):
+            from .repeats import rebuild_repeats
+            say("Drawing repeated objects")
+            try:
+                svg, repeats = rebuild_repeats(svg, np.array(im))
+            except Exception:
+                pass
         if kind != "mono" and (deadline is None or time.time() < deadline):
             from .tidy import reuse_motifs
             say("Finding repeated shapes")
@@ -289,7 +298,8 @@ def convert(data: bytes, mode: str = "auto", fast: bool = False, deadline: float
         sec = time.time() - t0
     out = {"svg": svg, "kind": kind, "detected": info["kind"], "style": info.get("style"), "sec": round(sec, 2),
            "width": W0, "height": H0,
-           "cropped": list(box) if box else None, "transparent": transparent, "motifs": motifs["motifs"], "copies": motifs["copies"]}
+           "cropped": list(box) if box else None, "transparent": transparent, "motifs": motifs["motifs"], "copies": motifs["copies"],
+           "repeats": repeats["repeats"], "repeat_copies": repeats["copies"]}
     out.update(describe(svg))
     return out
 
