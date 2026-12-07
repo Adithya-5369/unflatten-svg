@@ -218,6 +218,32 @@ def describe(svg) -> Dict:
 
 
 # ------------------------------------------------------------------ entry point
+def _two_tone_text(rgb, tones, say):
+    """text in a one-ink picture: (picture with the letters filled with the page, (style, group) or None, words)"""
+    try:
+        from .text import recognise, text_svg, erase_grow
+        cols = np.array([tones[0], tones[1]], np.float32)
+        d = ((rgb[..., None, :].astype(np.float32) - cols[None, None]) ** 2).sum(3)
+        lbl = np.argmin(d, 2)
+        lines = recognise(rgb, cols.astype(np.int32), lbl, 0)
+        if not lines:
+            return rgb, None, []
+        import cv2
+        gm = np.zeros(lbl.shape, bool)
+        for L in lines:
+            gm |= L["mask"]
+        g = erase_grow(lines)
+        gm = cv2.dilate(gm.astype(np.uint8), np.ones((2 * g + 1, 2 * g + 1), np.uint8)) > 0
+        out = rgb.copy()
+        out[gm] = np.asarray(tones[0], np.uint8)
+        pal = ["#%02x%02x%02x" % tuple(int(v) for v in c) for c in cols]
+        found = [L["text"] for L in lines]
+        say("Text: " + " / ".join(found))
+        return out, text_svg(lines, pal), found
+    except Exception:
+        return rgb, None, []
+
+
 def convert(data: bytes, mode: str = "auto", fast: bool = False, deadline: float = None, progress=None) -> Dict:
     """fast: photos and very busy images get the quicker poster redraw. deadline (a time.time() value): hosts with a
     time limit; once it passes, the remaining shapes are traced directly instead of fitted and checked.
@@ -266,12 +292,15 @@ def convert(data: bytes, mode: str = "auto", fast: bool = False, deadline: float
         if kind in ("mono", "lineart") and "tones" not in info:          # forced, but the image is not two-tone
             kind = "layered"
         say({"mono": "One colour image: tracing the shapes", "lineart": "Line art: tracing the strokes"}.get(kind, "Colour artwork: building layers back to front"))
-        if kind == "mono":
+        if kind in ("mono", "lineart"):
             rgb = _resize(im, LINE_SIDE, 3.0)
-            svg = mono_svg(rgb, _two_tone(rgb) or info["tones"])
-        elif kind == "lineart":
-            rgb = _resize(im, LINE_SIDE, 3.0)
-            svg = LineArtLayering(namer=_generator().namer).generate(rgb, _two_tone(rgb) or info["tones"])["svg"]
+            tones = _two_tone(rgb) or info["tones"]
+            # one ink on a page: its words too become live text, taken out of the picture before it is traced
+            rgb, text_parts, text_found = _two_tone_text(rgb, tones, say)
+            if kind == "mono":
+                svg = mono_svg(rgb, tones)
+            else:
+                svg = LineArtLayering(namer=_generator().namer).generate(rgb, tones)["svg"]
         else:
             if fast and info.get("style") == "detailed":
                 rgb = np.array(im)
@@ -302,7 +331,7 @@ def convert(data: bytes, mode: str = "auto", fast: bool = False, deadline: float
                     if textmap is not None:
                         # text: read it, take it out of the picture, write it back as live <text> in its font
                         try:
-                            from .text import recognise, erase, text_svg
+                            from .text import recognise, erase, erase_grow, text_svg
                             cols = textmap[1].astype(np.int32)
                             ref = paint(textmap, (rgb.shape[1], rgb.shape[0]))
                             lblw = np.argmin(((ref[..., None, :].astype(np.int32) - cols[None, None]) ** 2).sum(3), 2)
@@ -312,7 +341,7 @@ def convert(data: bytes, mode: str = "auto", fast: bool = False, deadline: float
                                 gm = np.zeros(lblw.shape, bool)
                                 for L in lines:
                                     gm |= L["mask"]
-                                rgb = erase(rgb, gm)
+                                rgb = erase(rgb, gm, erase_grow(lines))
                                 pal = ["#%02x%02x%02x" % tuple(int(v) for v in c) for c in cols]
                                 text_parts = text_svg(lines, pal)
                                 text_found = [L["text"] for L in lines]

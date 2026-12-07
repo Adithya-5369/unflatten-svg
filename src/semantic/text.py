@@ -26,7 +26,10 @@ import cv2
 
 FONT_DIR = os.path.join(os.path.dirname(__file__), "fonts")
 CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789abcdefghijklmnopqrstuvwxyz&"
-TEXT_MIN_IOU = 0.72                                     # and every word real (else 0.86)
+TEXT_MIN_IOU = 0.72                                     # and every word real (else 0.86): the font matches
+TEXT_LOOSE_IOU = 0.35                                   # real words read clearly, font unknown: still live text, in
+TEXT_LOOSE_READ = 0.75                                  # the closest font (the letter outlines are kept, hidden)
+SLANTS = (0.0, 0.2, 0.3)                                # italic: shear (tan of the slant angle) tried per font
 CHAR_MIN_IOU = 0.5
 
 
@@ -157,7 +160,7 @@ def find_lines(lbl: np.ndarray, bg: int, min_h: int = 7) -> List[Dict]:
         n, cc, st, cen = cv2.connectedComponentsWithStats((lbl == k).astype(np.uint8), 8)
         for j in range(1, n):
             x, y, w, h, a = st[j]
-            if h < min_h or h > 0.3 * H or w > 4.5 * h or a < 0.12 * w * h:
+            if h < min_h or h > 0.98 * H or w > 4.5 * h or a < 0.12 * w * h:
                 continue
             pieces.append({"x": x, "y": y, "w": w, "h": h, "ink": int(k), "cc": cc, "id": j})
     pieces.sort(key=lambda p: p["x"])
@@ -185,7 +188,7 @@ def find_lines(lbl: np.ndarray, bg: int, min_h: int = 7) -> List[Dict]:
             x0 = min(r["x"] for r in M); x1 = max(r["x"] + r["w"] for r in M)
             pb = p["y"] + p["h"]
             if (0.1 * hm < pb - bot < 0.75 * hm and bot - 1.5 * hm < p["y"] < bot - 0.3 * hm
-                    and x0 - 1.2 * hm < p["x"] < x1 + 1.2 * hm):
+                    and x0 - 1.2 * hm < p["x"] + p["w"] and p["x"] < x1 + 1.2 * hm):
                 M.append(p); M.sort(key=lambda r: r["x"]); L.clear()
                 break
     lines = [L for L in lines if L]
@@ -343,6 +346,12 @@ def _context(letters):
                 a, b, c, s = out[k]
                 if c in LOOKALIKE:
                     out[k] = (a, b, LOOKALIKE[c], s)
+        low = sum(out[k][2].islower() for k in w)
+        if low and low >= sum(out[k][2].isupper() for k in w):
+            for k in w[1:] if out[w[0]][2].isupper() else w:      # (a capital first letter stays)
+                a, b, c, s = out[k]
+                if c in "IL":
+                    out[k] = (a, b, "l", s)
     return out
 
 
@@ -404,28 +413,78 @@ def _lexicon(letters, alts):
     return out
 
 
-def _fit_font(line: Dict, text: str, fonts):
-    """the read words set in every font, squeezed to the line width; (score, font) of the best"""
+def _shear(m: np.ndarray, base: int, t: float) -> np.ndarray:
+    """slant a set line to the right by tan t about its baseline (an italic), keeping its width"""
+    H, W = m.shape
+    extra = int(np.ceil(t * base)) + 1
+    M = np.float32([[1, -t, t * base], [0, 1, 0]])
+    out = cv2.warpAffine(m.astype(np.uint8), M, (W + extra, H), flags=cv2.INTER_NEAREST) > 0
+    xs = np.nonzero(out.any(0))[0]
+    if not len(xs):
+        return m
+    out = out[:, xs[0]:xs[-1] + 1]
+    return cv2.resize(out.astype(np.uint8), (W, H), interpolation=cv2.INTER_NEAREST) > 0
+
+
+def _place_iou(line: Dict, m: np.ndarray, base: int) -> float:
+    """overlap of a set line, placed on the line's baseline, with the letters"""
     x0, y0, x1, y1 = line["box"]
-    cap = line["cap"]
-    best = (0.0, None)
+    canvas = np.zeros((y1 - y0 + int(line["cap"]), x1 - x0), bool)
+    oy = line["base"] - y0 - base
+    ys0, ys1 = max(0, oy), min(canvas.shape[0], oy + m.shape[0])
+    if ys1 <= ys0:
+        return 0.0
+    canvas[ys0:ys1, :m.shape[1]] = m[ys0 - oy:ys1 - oy, :canvas.shape[1]]
+    tgt = np.zeros_like(canvas)
+    tgt[:y1 - y0] = line["mask"][y0:y1, x0:x1]
+    return _iou(canvas, tgt)
+
+
+def _fit_font(line: Dict, text: str, fonts, lean: float = 0.0):
+    """the read words set in every font (upright and slanted), squeezed to the line width; (score, font, slant) of
+    the best"""
+    x0, y0, x1, y1 = line["box"]
+    best = (0.0, None, 0.0)
     for path, fam, w, css in fonts:
-        m, base = _render_line(text, path, w, cap, width=x1 - x0)
-        if m is None:
+        m0, base = _render_line(text, path, w, line["cap"], width=x1 - x0)
+        if m0 is None:
             continue
-        # place on the line's baseline
-        canvas = np.zeros((y1 - y0 + int(cap), x1 - x0), bool)
-        oy = line["base"] - y0 - base
-        ys0, ys1 = max(0, oy), min(canvas.shape[0], oy + m.shape[0])
-        if ys1 <= ys0:
-            continue
-        canvas[ys0:ys1, :m.shape[1]] = m[ys0 - oy:ys1 - oy, :canvas.shape[1]]
-        tgt = np.zeros_like(canvas)
-        tgt[:y1 - y0] = line["mask"][y0:y1, x0:x1]
-        s = _iou(canvas, tgt)
-        if s > best[0]:
-            best = (s, (path, fam, w, css))
+        for t in sorted(set(SLANTS) | ({round(lean, 2)} if lean else set())):
+            m = m0 if t == 0 else _shear(m0, base, t)
+            sc = _place_iou(line, m, base)
+            # upright unless the slant clearly fits better, or the letters themselves were seen to lean that way
+            margin = 0.0 if (t == 0 or (lean and abs(t - lean) <= 0.1)) else 0.02
+            if sc > best[0] + margin:
+                best = (sc, (path, fam, w, css), t)
     return best
+
+
+def _slant(line: Dict) -> float:
+    """how far the letters lean (tan of the angle): the shear that makes their vertical strokes sharpest"""
+    x0, y0, x1, y1 = line["box"]
+    m = line["mask"][y0:y1, x0:x1]
+    base = line["base"] - y0
+    best, bt = -1.0, 0.0
+    for t in (0.0, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35):
+        H, W = m.shape
+        M = np.float32([[1, t, -t * base], [0, 1, 0]])          # leans right -> upright
+        u = cv2.warpAffine(m.astype(np.uint8), M, (W, H), flags=cv2.INTER_NEAREST, borderValue=0)
+        col = u.sum(0).astype(np.float32)
+        sharp = float((col ** 2).sum() / max(1.0, col.sum()))
+        if sharp > best * (1.03 if t else 1.0):
+            best, bt = sharp, t
+    return bt
+
+
+def _upright(line: Dict, t: float) -> Dict:
+    """the line with its lean taken out (same box, baseline and size)"""
+    H, W = line["mask"].shape
+    M = np.float32([[1, t, -t * line["base"]], [0, 1, 0]])
+    m = cv2.warpAffine(line["mask"].astype(np.uint8), M, (W, H), flags=cv2.INTER_NEAREST, borderValue=0) > 0
+    ys, xs = np.nonzero(m)
+    if not len(xs):
+        return line
+    return {**line, "mask": m, "box": (int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1)}
 
 
 def recognise(rgb: np.ndarray, palette: np.ndarray, lbl: np.ndarray, bg: int) -> List[Dict]:
@@ -440,38 +499,67 @@ def recognise(rgb: np.ndarray, palette: np.ndarray, lbl: np.ndarray, bg: int) ->
         # read with a small, varied font set (speed) at three letter sizes; the reading whose words, set in the
         # best font, cover the letters best wins
         readers = [f for f in fonts if f[2] in (700, 900) or f[1] in ("Anton", "BebasNeue")][:14]
-        best = None
-        for rc in READ_CAPS:
-            norm = _normalised(line, rc)
-            f = norm["cap"] / line["cap"]
-            text, conf, letters, alts = _read(norm, readers)
-            if not text:
-                continue
-            al = [c for c in text if c.isalpha()]       # an all-capitals line is read again in capitals and digits
-            if al and sum(c.isupper() for c in al) >= 0.6 * len(al):
-                text, conf, letters, alts = _read(norm, readers, CHARS[:36] + "&")
-            letters = _context(letters)
-            letters = _lexicon(letters, alts)
-            letters = [(int(round(a / f)), int(round(b / f)), c, sc) for a, b, c, sc in letters]
-            text = re.sub(r" +", " ", "".join(c for _, _, c, _ in letters)).strip()
-            if len(text.replace(" ", "")) < 2 or conf < CHAR_MIN_IOU:
-                continue
-            score, font = _fit_font(line, text, fonts)
-            if os.environ.get("TEXT_DEBUG"):
-                print("read", rc, repr(text), round(conf, 3), "fit", round(score, 3), font and font[1:])
-            if font is not None and (best is None or score > best[0]):
-                best = (score, font, text, conf, letters)
-        if best is None or best[0] < TEXT_MIN_IOU:
-            continue
-        score, font, text, conf, letters = best
-        # shapes can look like letters (two triangles read as "NL"): a line is text when it has a real word of three
-        # letters or more, or the font matches it very closely
+        lean = _slant(line)
         vocab = _words()[1]
-        tokens = text.split()
-        words = [w for w in tokens if any(c.isalpha() for c in w)]
-        real = [w for w in words if w.isalpha() and (len(w) < 3 or w.lower() in vocab)]
-        if not ((words and len(real) == len(words) and any(len(w) >= 3 for w in words)) or score >= 0.86):
+        cands = []
+        # two readings of the letter size: as measured (capitals / ascenders present), and as lowercase letters with
+        # no ascender ("wavy" is only x-high: read as capitals it becomes "WOV"); each as drawn and, when the letters
+        # seem to lean, straightened (diagonal letters like v and w can look like a lean: both are read)
+        views = [line] + ([_upright(line, lean)] if lean else [])
+        for hyp, capf, view in [(h, c, v) for h, c in (("as-is", 1.0), ("lowercase", 1.38)) for v in views]:
+            here = {**line, "cap": line["cap"] * capf}
+            reading = {**view, "cap": view["cap"] * capf}
+            for rc in READ_CAPS:
+                norm = _normalised(reading, rc)
+                f = norm["cap"] / here["cap"]
+                if hyp == "lowercase":
+                    text, conf, letters, alts = _read(norm, readers, "abcdefghijklmnopqrstuvwxyz")
+                else:
+                    text, conf, letters, alts = _read(norm, readers)
+                    al = [c for c in text if c.isalpha()]   # an all-capitals line is read again in capitals and digits
+                    if al and sum(c.isupper() for c in al) >= 0.6 * len(al):
+                        text, conf, letters, alts = _read(norm, readers, CHARS[:36] + "&")
+                if not text:
+                    continue
+                letters = _context(letters)
+                letters = _lexicon(letters, alts)
+                letters = [(int(round(a / f)), int(round(b / f)), c, sc) for a, b, c, sc in letters]
+                # a lowercase line: an L or I starting a word is the look-alike l ("green Leaf" -> "green leaf")
+                caps = [c for _, _, c, _ in letters if c.isupper()]
+                if any(c.islower() for _, _, c, _ in letters) and caps and set(caps) <= {"L", "I"}:
+                    letters = [(a, b, "l" if c in "LI" else c, sc) for a, b, c, sc in letters]
+                text = re.sub(r" +", " ", "".join(c for _, _, c, _ in letters)).strip()
+                if len(text.replace(" ", "")) < 2 or conf < CHAR_MIN_IOU:
+                    continue
+                # every separate piece of ink holds at least one letter: a reading with fewer letters skipped one
+                if len(text.replace(" ", "")) < len(line["pieces"]):
+                    continue
+                score, font, slant = _fit_font(here, text, fonts, lean)
+                if font is None:
+                    continue
+                words = [w for w in text.split() if any(c.isalpha() for c in w)]
+                real = [w for w in words if w.isalpha() and (len(w) < 3 or w.lower() in vocab)]
+                all_real = bool(words) and len(real) == len(words) and any(len(w) >= 3 for w in words)
+                if os.environ.get("TEXT_DEBUG"):
+                    print("read", hyp, rc, repr(text), round(conf, 3), "fit", round(score, 3), font[1:], "slant", slant,
+                          "real" if all_real else "")
+                cands.append((all_real and conf >= TEXT_LOOSE_READ, score, font, text, conf, letters, slant, all_real,
+                              here["cap"]))
+        if not cands:
             continue
+        # real words first, then the best font fit
+        ok, score, font, text, conf, letters, slant, all_real, cap = max(cands, key=lambda c: (c[0], c[1]))
+        if score < TEXT_LOOSE_IOU:
+            continue
+        # shapes can look like letters (two triangles read as "NL"): a line is text when it has a real word of three
+        # letters or more, or the font matches it very closely. With real words read clearly, an unknown font is no
+        # reason to keep the letters as shapes: they become live text in the closest font
+        if score >= TEXT_MIN_IOU:
+            if not (all_real or score >= 0.86):
+                continue
+        elif not ok:
+            continue
+        line = {**line, "cap": cap}
         # colour per letter: the ink under each letter
         cols = []
         for a, b, ch, s in letters:
@@ -480,13 +568,14 @@ def recognise(rgb: np.ndarray, palette: np.ndarray, lbl: np.ndarray, bg: int) ->
             sub = lbl[line["box"][1]:line["box"][3], a:b][line["mask"][line["box"][1]:line["box"][3], a:b]]
             cols.append(int(np.bincount(sub).argmax()) if len(sub) else line["pieces"][0]["ink"])
         found.append({**line, "text": text, "read": round(conf, 3), "fit": round(score, 3), "font": font,
-                      "inks": cols})
+                      "inks": cols, "slant": slant, "exact": score >= TEXT_MIN_IOU})
     return found
 
 
-def erase(rgb: np.ndarray, mask: np.ndarray) -> np.ndarray:
-    """fill letter pixels from the nearest picture around them (what was behind the text)"""
-    m = cv2.dilate(mask.astype(np.uint8), np.ones((3, 3), np.uint8))
+def erase(rgb: np.ndarray, mask: np.ndarray, grow: int = 1) -> np.ndarray:
+    """fill letter pixels from the nearest picture around them (what was behind the text); grow: px around each
+    letter taken too (its soft edge, which would otherwise stay behind as a pale ghost of the word)"""
+    m = cv2.dilate(mask.astype(np.uint8), np.ones((2 * grow + 1, 2 * grow + 1), np.uint8))
     _, labels = cv2.distanceTransformWithLabels(m, cv2.DIST_L2, 5, labelType=cv2.DIST_LABEL_PIXEL)
     ys, xs = np.nonzero(m == 0)
     lut = np.zeros((labels.max() + 1, 3), np.uint8)
@@ -495,6 +584,23 @@ def erase(rgb: np.ndarray, mask: np.ndarray) -> np.ndarray:
     sel = m > 0
     out[sel] = lut[labels[sel]]
     return out
+
+
+def _outline_d(mask: np.ndarray) -> str:
+    """path data of a letter mask (outer edges and holes), lightly simplified"""
+    cs, _ = cv2.findContours(mask.astype(np.uint8), cv2.RETR_CCOMP, cv2.CHAIN_APPROX_NONE)
+    out = []
+    for c in cs:
+        if len(c) < 3:
+            continue
+        a = cv2.approxPolyDP(c, 0.6, True)[:, 0]
+        out.append("M" + " ".join(f"{x} {y}" for x, y in a) + "Z")
+    return "".join(out)
+
+
+def erase_grow(lines: List[Dict]) -> int:
+    """how far past the letter masks to erase: their soft edges, ~6% of the letter height"""
+    return max(1, int(round(0.06 * max(L["cap"] for L in lines))))
 
 
 def text_svg(lines: List[Dict], palette_hex: List[str]) -> Tuple[str, str]:
@@ -519,9 +625,18 @@ def text_svg(lines: List[Dict], palette_hex: List[str]) -> Tuple[str, str]:
         tid = "text_" + re.sub(r"[^a-z0-9]+", "_", L["text"].lower()).strip("_")[:30]
         main = max(set(L["inks"]), key=L["inks"].count)
         body = "".join(r[0] if r[1] == palette_hex[main] else f'<tspan fill="{r[1]}">{r[0]}</tspan>' for r in runs)
+        t = L.get("slant", 0.0)
+        tf = ""
+        if t:       # italic: the upright line slanted about its baseline (fonts load upright), shifted back in place
+            tf = f' transform="translate({t * L["base"]:.1f} 0) skewX({-float(np.degrees(np.arctan(t))):.1f})"'
+        exact = L.get("exact", True)
         parts.append(f'<text id="{tid}" data-role="text" x="{x0:.1f}" y="{L["base"]:.1f}" font-family="{css}, sans-serif" '
                      f'font-weight="{w}" font-size="{size:.1f}" textLength="{x1 - x0:.1f}" lengthAdjust="spacingAndGlyphs" '
-                     f'fill="{palette_hex[main]}">{body}</text>')
+                     f'fill="{palette_hex[main]}"{tf}' + ('' if exact else ' data-font="closest"') + f'>{body}</text>')
+        if not exact:
+            # the letters as drawn, kept hidden: switch them on if the closest font is not close enough
+            parts.append(f'<g id="{tid}_outlines" data-role="outlines" display="none" fill="{palette_hex[main]}">'
+                         f'<path fill-rule="evenodd" d="{_outline_d(L["mask"])}"/></g>')
     q = "&amp;".join("family=" + css.replace(" ", "+") + ":wght@" + ";".join(str(w) for w in sorted(ws)) for css, ws in fams.items())
     style = f"<style>@import url('https://fonts.googleapis.com/css2?{q}&amp;display=swap');</style>" if fams else ""
     group = '<g id="text" data-role="object" data-object="text">' + "".join(parts) + "</g>"
