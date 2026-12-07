@@ -79,4 +79,4 @@ _load_cairo()
 
 def vectorize(data: bytes, mode: str = "auto") -> dict:
     from src.semantic.convert import convert
-    return convert(data, mode if mode in MODES else "auto")
+    return convert(data, mode if mode in MODES else "auto", fast=True)

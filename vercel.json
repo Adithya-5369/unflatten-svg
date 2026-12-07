@@ -7,7 +7,7 @@
   "cleanUrls": false,
   "functions": {
     "api/vectorize.py": {
-      "maxDuration": 120,
+      "maxDuration": 300,
       "excludeFiles": "{website/**,data/**,docs/**,configs/**,src/training/**,src/evaluation/**,**/tests/**,**/__pycache__/**}",
       "includeFiles": "lib/cairo/**"
     },
