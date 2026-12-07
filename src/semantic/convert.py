@@ -19,6 +19,7 @@ from typing import Dict, Optional
 import numpy as np
 
 TEST_SIDE, LINE_SIDE, WORK_SIDE = 256, 1024, 512
+PAINT_SIDE = 1024                    # a cleaned picture is redrawn at least this large (smooth edges)
 PREP_SIDE = 1600                     # dirty-input check works on at most this size (mean shift is slow on huge files)
 FLAT_SIDE = 1024                     # flat artwork (few inks) works finer: small text keeps its holes
 MONO_MAX_PIECES = 25                       # two-tone with fewer separate pieces: a glyph / silhouette, one layer
@@ -242,12 +243,15 @@ def convert(data: bytes, mode: str = "auto", fast: bool = False, deadline: float
     # a dirty upload (halos, JPEG blocks, grain, a blurry upscale; any file type) is redrawn with its real inks before
     # anything looks at it, so every later step sees clean flat colour
     pre_map, pre = None, {"flat": False, "clean": False}
+    src_size = im.size                       # the upload's own size (a cleaned picture is redrawn larger)
     try:
         from .flatten import prepare_flat, paint
         look = im if max(im.size) <= PREP_SIDE else Image.fromarray(_resize(im, PREP_SIDE, 1.0))
         pre_map, pre = prepare_flat(np.array(look))
         if pre_map is not None and pre["clean"]:
-            im, jpeg = Image.fromarray(paint(pre_map, im.size)), False
+            # redrawn large: each ink's edge is a smooth curve there (at a small size it would be a pixel staircase)
+            k = max(1.0, min(4.0, PAINT_SIDE / max(im.size)))
+            im, jpeg = Image.fromarray(paint(pre_map, (round(im.width * k), round(im.height * k)), aa=True)), False
     except Exception:
         pre_map, pre = None, {"flat": False, "clean": False}
     small = _resize(im, TEST_SIDE, 1.0)
@@ -287,13 +291,13 @@ def convert(data: bytes, mode: str = "auto", fast: bool = False, deadline: float
                         inkmap, flat["flat"] = None, False
                     if inkmap is not None:
                         # few inks draw fast: work finer, so small text keeps its holes (never above the input's size)
-                        side = max(WORK_SIDE, min(FLAT_SIDE, max(im.size)))
+                        side = max(WORK_SIDE, min(FLAT_SIDE, max(src_size)))
                         sc = min(side / max(im.size), 4.0)
                         size = (max(8, round(im.width * sc)), max(8, round(im.height * sc)))
                         if size[0] > rgb.shape[1]:
-                            rgb = paint(inkmap, size)
+                            rgb = paint(inkmap, size, aa=True)
                         else:
-                            rgb = paint(inkmap, (rgb.shape[1], rgb.shape[0]))
+                            rgb = paint(inkmap, (rgb.shape[1], rgb.shape[0]), aa=True)
                         say(f"Flat artwork: {flat['inks']} inks")
                     if textmap is not None:
                         # text: read it, take it out of the picture, write it back as live <text> in its font

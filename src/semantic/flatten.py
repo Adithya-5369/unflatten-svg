@@ -22,6 +22,8 @@ import numpy as np
 import cv2
 
 MAX_INKS = 12
+MIN_HALO = 0.03        # a dirty picture (halos beside its edges) is cleaned if it loses no more than 3% of its inner area
+CLEAN_DAMAGE = -1.0     # a clean picture is never repainted: its own anti-aliased edges fit shapes better than any repaint
 
 
 def _lab(rgb: np.ndarray) -> np.ndarray:
@@ -177,9 +179,15 @@ def flatten_inks(rgb: np.ndarray) -> Tuple[Optional[np.ndarray], Dict]:
     return (lbl.astype(np.uint8), cols), info
 
 
-def paint(ink_map, size: Tuple[int, int]) -> np.ndarray:
+def paint(ink_map, size: Tuple[int, int], aa: bool = False) -> np.ndarray:
     """the cleaned picture at any size (w, h): each ink's area is resized smoothly and every pixel takes the strongest
-    ink, so edges stay smooth curves at the new size but carry no in-between colours"""
+    ink, so edges stay smooth curves at the new size but carry no in-between colours.
+    aa: anti-aliased edges, as a clean drawing renders (drawn 3x larger, then averaged down): inks stay exact inside,
+    and the shape fitting downstream sees a smooth edge, not a pixel staircase"""
+    if aa:
+        w, h = size
+        big = paint(ink_map, (3 * w, 3 * h))
+        return cv2.resize(big, (w, h), interpolation=cv2.INTER_AREA)
     lbl, cols = ink_map
     w, h = size
     s = w / lbl.shape[1]
@@ -199,7 +207,7 @@ def paint(ink_map, size: Tuple[int, int]) -> np.ndarray:
 
 def worth_cleaning(rgb: np.ndarray, ink_map, min_halo: float = 0.03, max_damage: float = 0.03,
                    smooth: Optional[np.ndarray] = None, min_kept: float = 0.9) -> Tuple[bool, Dict]:
-    """clean only a dirty picture, and never at the cost of a real colour.
+    """clean a dirty picture, never at the cost of a real colour; a clean one only when nothing at all is lost.
     halo:   share of the pixels just beside each edge that are far from their ink (halos, ringing, jpeg noise);
             a clean drawing has almost none (<= 0.012 on the website examples, 0.156 on an upscaled logo);
     damage: share of the inner pixels that would change colour (> 6 dE): a real tone (a page, a shadow band) that
@@ -232,7 +240,7 @@ def worth_cleaning(rgb: np.ndarray, ink_map, min_halo: float = 0.03, max_damage:
         if own.sum() >= max(20, 0.0005 * H * W):
             got = cv2.dilate((dp == k).astype(np.uint8), k3) > 0
             kept = min(kept, float((own & got).sum() / own.sum()))
-    ok = halo >= min_halo and damage <= max_damage and kept >= min_kept
+    ok = kept >= min_kept and ((halo >= min_halo and damage <= max_damage) or damage <= CLEAN_DAMAGE)
     return ok, {"halo": round(halo, 3), "damage": round(damage, 4), "kept": round(kept, 3)}
 
 
@@ -263,9 +271,9 @@ def prepare_flat(rgb: np.ndarray) -> Tuple[Optional[Tuple[np.ndarray, np.ndarray
                 continue
             if smooth is None:
                 smooth = cv2.pyrMeanShiftFiltering(rgb, 6, 18)
-            ok, why = worth_cleaning(rgb, m, smooth=smooth)
+            ok, why = worth_cleaning(rgb, m, smooth=smooth, min_halo=MIN_HALO)
             info.update(why, clean=ok, prep=name if s == 1 else f"{name} at 1/{s}")
-            if ok or why["halo"] < 0.03:         # cleaned; or already clean (nothing to fix): stop here
+            if ok or why["halo"] < MIN_HALO:         # cleaned; or already clean (nothing to fix): stop here
                 return m, info
             if first is None:                    # dirty, but this try would lose something: try the next way
                 first = (m, info)
