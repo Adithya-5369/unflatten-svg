@@ -32,6 +32,20 @@ def _generator():
     return _gen
 
 
+POSTER_SIDE = 320
+_poster = None
+
+
+def _poster_generator():
+    """photos and very busy images: a smaller palette and larger minimum piece redraw them as a clean poster with a
+    few hundred shapes, in under a minute instead of several (used by the hosted converter, which has a time limit)"""
+    global _poster
+    if _poster is None:
+        from .designer_pro import DesignerPro
+        _poster = DesignerPro(halo=True, kmax=12, min_piece=40)
+    return _poster
+
+
 # ------------------------------------------------------------------ input preparation
 def content_box(im, tol=24, max_share=0.6):
     """an object on a plain page: the padded box around it and the page colour (else None, None)"""
@@ -188,7 +202,8 @@ def describe(svg) -> Dict:
 
 
 # ------------------------------------------------------------------ entry point
-def convert(data: bytes, mode: str = "auto") -> Dict:
+def convert(data: bytes, mode: str = "auto", fast: bool = False) -> Dict:
+    """fast: photos and very busy images get the quicker poster redraw (for hosts with a time limit)"""
     from PIL import Image
     from .lineart import LineArtLayering, detect_lineart
     im = Image.open(io.BytesIO(data))
@@ -216,8 +231,15 @@ def convert(data: bytes, mode: str = "auto") -> Dict:
             rgb = _resize(im, LINE_SIDE, 3.0)
             svg = LineArtLayering(namer=_generator().namer).generate(rgb, _two_tone(rgb) or info["tones"])["svg"]
         else:
-            rgb = prepare_colour(im, jpeg)
-            svg = _generator().generate(rgb)["svg"]
+            if fast and info.get("style") == "detailed":
+                rgb = np.array(im)
+                if jpeg:
+                    import cv2
+                    rgb = cv2.bilateralFilter(_resize(im, 4 * POSTER_SIDE, 1.0), 7, 30, 5)
+                svg = _poster_generator().generate(_resize(Image.fromarray(rgb), POSTER_SIDE, 4.0))["svg"]
+            else:
+                rgb = prepare_colour(im, jpeg)
+                svg = _generator().generate(rgb)["svg"]
         if box is not None:
             svg = place_on_page(svg, box, bg, W0, H0)
         else:                                          # display size = the input's size (coordinates may be finer)
