@@ -1,0 +1,2 @@
+words.txt.gz: English word list from github.com/dwyl/english-words (The Unlicense, public domain).
+Fonts (*.ttf): Google Fonts, SIL Open Font License 1.1 (see OFL.txt).

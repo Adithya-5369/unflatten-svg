@@ -9,7 +9,7 @@
     "api/vectorize.py": {
       "maxDuration": 300,
       "excludeFiles": "{website/**,data/**,docs/**,configs/**,src/training/**,src/evaluation/**,**/tests/**,**/__pycache__/**}",
-      "includeFiles": "lib/cairo/**"
+      "includeFiles": "{lib/cairo/**,src/semantic/fonts/**}"
     },
     "api/health.py": {
       "maxDuration": 10,

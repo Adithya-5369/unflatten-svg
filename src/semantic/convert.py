@@ -19,6 +19,7 @@ from typing import Dict, Optional
 import numpy as np
 
 TEST_SIDE, LINE_SIDE, WORK_SIDE = 256, 1024, 512
+FLAT_SIDE = 1024                     # flat artwork (few inks) works finer: small text keeps its holes
 MONO_MAX_PIECES = 25                       # two-tone with fewer separate pieces: a glyph / silhouette, one layer
 _lock = threading.Lock()
 _gen = None
@@ -197,7 +198,7 @@ def describe(svg) -> Dict:
     """what the SVG holds: layers (top-level groups / shapes, background excluded), shapes, colours, size"""
     from lxml import etree
     root = etree.fromstring(svg.encode("utf-8"))
-    shapes = [e for e in root.iter() if isinstance(e.tag, str) and e.tag.split("}")[-1] in ("path", "circle", "ellipse", "rect", "polygon", "use")]
+    shapes = [e for e in root.iter() if isinstance(e.tag, str) and e.tag.split("}")[-1] in ("path", "circle", "ellipse", "rect", "polygon", "use", "text")]
     shapes = [e for e in shapes if not any(a.get("data-role") == "stage" for a in e.iterancestors())]
 
     def layer_nodes(node):
@@ -242,6 +243,8 @@ def convert(data: bytes, mode: str = "auto", fast: bool = False, deadline: float
         warnings.simplefilter("ignore")
         t0 = time.time()
         say("Looking at the image")
+        flat = {"flat": False}
+        text_parts, text_found = None, []
         info = classify(small)
         kind = info["kind"] if mode == "auto" else mode
         if kind in ("mono", "lineart") and "tones" not in info:          # forced, but the image is not two-tone
@@ -262,12 +265,59 @@ def convert(data: bytes, mode: str = "auto", fast: bool = False, deadline: float
                 svg = _poster_generator().generate(_resize(Image.fromarray(rgb), POSTER_SIDE, 4.0))["svg"]
             else:
                 rgb = prepare_colour(im, jpeg)
+                # flat artwork (logos, icons): repaint with its few real inks first, halos and specks gone
+                flat = {"flat": False}
+                try:
+                    from .flatten import flatten_inks, paint, worth_cleaning
+                    inkmap, flat = flatten_inks(np.array(im))
+                    textmap = inkmap                        # the inks also show where the letters are
+                    if inkmap is not None:                  # repaint only a dirty picture, never losing a real colour
+                        ok, why = worth_cleaning(np.array(im), inkmap)
+                        flat.update(why)
+                        if not ok:
+                            inkmap, flat["flat"] = None, False
+                    if inkmap is not None:
+                        # few inks draw fast: work finer, so small text keeps its holes (never above the input's size)
+                        side = max(WORK_SIDE, min(FLAT_SIDE, max(im.size)))
+                        sc = min(side / max(im.size), 4.0)
+                        size = (max(8, round(im.width * sc)), max(8, round(im.height * sc)))
+                        if size[0] > rgb.shape[1]:
+                            rgb = paint(inkmap, size)
+                        else:
+                            rgb = paint(inkmap, (rgb.shape[1], rgb.shape[0]))
+                        say(f"Flat artwork: {flat['inks']} inks")
+                    if textmap is not None:
+                        # text: read it, take it out of the picture, write it back as live <text> in its font
+                        try:
+                            from .text import recognise, erase, text_svg
+                            cols = textmap[1].astype(np.int32)
+                            ref = paint(textmap, (rgb.shape[1], rgb.shape[0]))
+                            lblw = np.argmin(((ref[..., None, :].astype(np.int32) - cols[None, None]) ** 2).sum(3), 2)
+                            edge = np.concatenate([lblw[0], lblw[-1], lblw[:, 0], lblw[:, -1]])
+                            lines = recognise(ref, cols, lblw, int(np.bincount(edge).argmax()))
+                            if lines:
+                                gm = np.zeros(lblw.shape, bool)
+                                for L in lines:
+                                    gm |= L["mask"]
+                                rgb = erase(rgb, gm)
+                                pal = ["#%02x%02x%02x" % tuple(int(v) for v in c) for c in cols]
+                                text_parts = text_svg(lines, pal)
+                                text_found = [L["text"] for L in lines]
+                                say("Text: " + " / ".join(text_found))
+                        except Exception:
+                            text_parts = None
+                except Exception:
+                    flat = {"flat": False}
                 gen = _generator()
                 gen.deadline, gen.progress = deadline, progress
                 try:
                     svg = gen.generate(rgb)["svg"]
                 finally:
                     gen.deadline = gen.progress = None
+        if text_parts:
+            style, group = text_parts
+            svg = svg.replace("</svg>", group + "</svg>")
+            svg = re.sub(r"(<svg\b[^>]*>)", lambda m: m.group(1) + style, svg, count=1)
         # designer-ready code: repeated shapes drawn once and reused, shorter path data (the picture stays the same)
         motifs = {"motifs": 0, "copies": 0}
         # repeated objects (blossoms, flowers) rebuilt as shapes: one template, a <use> per copy, measured on the input
@@ -299,7 +349,8 @@ def convert(data: bytes, mode: str = "auto", fast: bool = False, deadline: float
     out = {"svg": svg, "kind": kind, "detected": info["kind"], "style": info.get("style"), "sec": round(sec, 2),
            "width": W0, "height": H0,
            "cropped": list(box) if box else None, "transparent": transparent, "motifs": motifs["motifs"], "copies": motifs["copies"],
-           "repeats": repeats["repeats"], "repeat_copies": repeats["copies"]}
+           "repeats": repeats["repeats"], "repeat_copies": repeats["copies"],
+           "inks": (flat.get("palette") if flat.get("flat") else None), "text": text_found}
     out.update(describe(svg))
     return out
 

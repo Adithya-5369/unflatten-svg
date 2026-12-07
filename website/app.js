@@ -33,7 +33,7 @@
     });
     walk(svg); return out;
   };
-  const shapesIn = el => el.matches("path,polygon,polyline,circle,ellipse,rect,use") ? [el] : $$("path,polygon,polyline,circle,ellipse,rect,use", el).filter(s => !s.closest("defs"));
+  const shapesIn = el => el.matches("path,polygon,polyline,circle,ellipse,rect,use,text") ? [el] : $$("path,polygon,polyline,circle,ellipse,rect,use,text", el).filter(s => !s.closest("defs"));
   function fillOf(el, svg) {
     const s = shapesIn(el)[0]; if (!s) return "transparent";
     let f = s.getAttribute("fill") || "#000";
@@ -130,7 +130,7 @@
       });
       stack.style.setProperty("--gap", `${Math.max(12, Math.min(34, 210 / n))}px`);
       const sheets = $$(".sheet", stack);
-      const shapesOf = sh => $$("path, circle, ellipse, rect, polygon, use", sh).filter(s => !s.closest('[data-role="stage"]') && !s.closest("defs"));
+      const shapesOf = sh => $$("path, circle, ellipse, rect, polygon, use, text", sh).filter(s => !s.closest('[data-role="stage"]') && !s.closest("defs"));
       const shapes = sheets.flatMap(shapesOf);
       const im = await loadImg(c.input);
       [pix, pixS].forEach(cv => { const x = cv.getContext("2d"); x.clearRect(0, 0, 24, 24); if (im) x.drawImage(im, 0, 0, 24, 24); });
