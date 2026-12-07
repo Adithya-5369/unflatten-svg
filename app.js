@@ -374,7 +374,10 @@
         if (!ct.includes("ndjson") || !r.body) return await r.json();        // an older server: one JSON answer
         const reader = r.body.getReader(), dec = new TextDecoder(); let buf = "";
         for (;;) {
-          const { value, done } = await reader.read();
+          let chunk;
+          try { chunk = await reader.read(); }
+          catch (e) { throw new Error(`The connection dropped after ${Math.round((Date.now() - t0) / 1000)} s, at: ${last}. Check your connection and try again.`); }
+          const { value, done } = chunk;
           if (done) break;
           buf += dec.decode(value, { stream: true });
           let i;
