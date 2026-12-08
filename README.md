@@ -17,7 +17,7 @@ could have made: real geometric shapes, hidden parts drawn whole, every layer na
   checked as it is added, and a layer that makes the picture worse is undone.
 - **It knows what it is looking at.** A one-colour icon becomes one path (one layer); line art keeps full detail with
   strokes grouped into rings, text and parts; colour artwork gets the full layered treatment.
-- **Small and local.** Runs on a laptop CPU, from a few seconds for a simple icon to under a minute for detailed artwork. No GPU, no model download for the shapes.
+- **Small and local.** Runs on a laptop CPU, from a few seconds for a simple icon to under a minute for detailed artwork. No GPU needed: the one learned part, a 1 MB shape recogniser, ships in the repo and runs through OpenCV.
 
 ## Results
 
@@ -98,6 +98,8 @@ python -m src.evaluation.underdraw_protocol run --variants ours_pro,vtracer
 | `src/semantic/convert.py` | entry point: recognition, routing, cropping, transparency, stats |
 | `src/semantic/designer_pro.py`, `layered.py`, `flat.py`, `designer.py` | layered method: regions, occlusion order, amodal completion, grouping, progressive build |
 | `src/semantic/shape_synth.py` | occlusion-constrained shape synthesis and exact primitive refits |
+| `src/semantic/shape_net.py`, `models/` | learned shape recogniser (CPU): names a shape (circle, ring, star...) so it can be rebuilt from a dirty or partly hidden outline; every proposal is still checked |
+| `tools/shape_net/` | its training data generator and trainer (GPU optional, minutes) |
 | `src/semantic/progressive.py` | outline fitter: exact lines, sharp corners, sub-pixel edges |
 | `src/semantic/lineart.py` | line-art route |
 | `src/evaluation/` | benchmarks, metrics, statistics |
