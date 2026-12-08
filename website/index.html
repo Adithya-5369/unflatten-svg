@@ -150,10 +150,14 @@
     <div class="try">
       <label class="drop" id="drop">
         <input type="file" id="file" accept="image/png,image/jpeg,image/webp,image/gif,image/bmp">
-        <svg class="drop-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3"/></svg>
-        <span class="drop-title">Drop an image or choose one</span>
-        <span class="drop-sub" id="drop-sub">PNG, JPG or WebP. Big photos are scaled down first.</span>
-        <span class="drop-live" id="drop-live" hidden><img alt="The SVG so far"><span class="drop-live-bar"><i></i></span></span>
+        <svg class="drop-icon i-idle" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3"/></svg>
+        <svg class="drop-icon i-error" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5v.01"/></svg>
+        <svg class="drop-icon i-done" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.8 2.8L16 10"/></svg>
+        <span class="drop-live" id="drop-live" hidden><img alt="The SVG so far"></span>
+        <span class="drop-title" id="drop-title">Drop an image or choose one</span>
+        <span class="drop-sub" id="drop-sub" aria-live="polite">PNG, JPG or WebP. Big photos are scaled down first.</span>
+        <span class="drop-bar" aria-hidden="true"><i id="drop-bar"></i></span>
+        <span class="drop-hint" id="drop-hint"></span>
       </label>
       <div class="modes" role="radiogroup" aria-label="Output" id="modes">
         <label><input type="radio" name="mode" value="auto" checked><span>Auto</span></label>
@@ -162,7 +166,6 @@
         <label><input type="radio" name="mode" value="lineart"><span>Line art</span></label>
       </div>
     </div>
-    <p class="status" id="demo-status" aria-live="polite"></p>
     <p class="offline" id="offline" hidden>The converter runs on your own machine: <code>python website/serve.py</code>, then open
       <code>localhost:8000</code>. Or use the <a href="#developers">command line</a>.</p>
   </section>
