@@ -16,7 +16,6 @@ class Model:
             import cv2
             self.cv = cv2.dnn.readNetFromONNX(path)
             self.cv.setPreferableBackend(cv2.dnn.DNN_BACKEND_OPENCV)
-            self.cv.setPreferableTarget(cv2.dnn.DNN_TARGET_CPU)
         except Exception:
             self.cv = None
             import onnxruntime as ort
