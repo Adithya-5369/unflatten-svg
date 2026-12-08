@@ -339,12 +339,20 @@
   const API_BASE = String(window.UNFLATTEN_API || "").replace(/\/+$/, "");
   const api = p => API_BASE ? `${API_BASE}/api/${p}` : `api/${p}`;
   async function demo() {
-    const drop = $("#drop"), input = $("#file"), status = $("#demo-status");
+    const drop = $("#drop"), input = $("#file");
+    const IDLE_TITLE = "Drop an image or choose one", IDLE_SUB = "PNG, JPG or WebP. Big photos are scaled down first.";
+    // everything about an upload is shown inside the drop box: idle, busy (progress + the SVG so far), done, error
+    function setState(state, title, sub, hint = "") {
+      drop.dataset.state = state;
+      $("#drop-title").textContent = title; $("#drop-sub").textContent = sub; $("#drop-hint").textContent = hint;
+      if (state !== "busy") { $("#drop-bar").style.width = "0"; }
+    }
+    const status = { set textContent(t) { $("#drop-sub").textContent = t; } };
     let online = false;
     try { online = (API_BASE || location.protocol.startsWith("http")) && (await fetch(api("health"), { cache: "no-store" })).ok; } catch (e) { online = false; }
     if (!online) {
       drop.classList.add("disabled"); input.disabled = true; $("#offline").hidden = false; $("#modes").classList.add("off");
-      $(".drop-title", drop).textContent = "Runs on your machine"; $("#drop-sub").textContent = "Start the local converter to upload.";
+      $("#drop-title").textContent = "Runs on your machine"; $("#drop-sub").textContent = "Start the local converter to upload.";
       return;
     }
     // big photos are scaled down in the browser first: the converter works at about 1000 px anyway, and hosted
@@ -364,11 +372,11 @@
       } catch (e) { return file; }
     }
     // the converter answers line by line: {"status", "t", "svg"?} while it works, then {"result"} or {"error"}
-    async function readStream(r, name) {
-      const live = $("#drop-live"), img = $("img", live), bar = $(".drop-live-bar i", live);
-      live.hidden = false; img.removeAttribute("src"); bar.style.width = "4%";
-      const t0 = Date.now(); let last = "Starting", url = null;
-      const show = () => { status.textContent = `${name}: ${last} (${Math.round((Date.now() - t0) / 1000)} s)`; };
+    async function readStream(r, name, t0) {
+      const live = $("#drop-live"), img = $("img", live), bar = $("#drop-bar");
+      bar.style.width = "4%";
+      let last = "Starting", url = null;
+      const show = () => { status.textContent = `${last} · ${Math.round((Date.now() - t0) / 1000)} s`; };
       const tick = setInterval(show, 1000);
       const ct = r.headers.get("Content-Type") || "";
       try {
@@ -403,15 +411,19 @@
         }
         throw new Error("The connection closed before the SVG was finished. Try again, or try a smaller image.");
       } finally {
-        clearInterval(tick); live.hidden = true; if (url) URL.revokeObjectURL(url);
+        clearInterval(tick); if (url) URL.revokeObjectURL(url);
       }
     }
     async function go(file) {
-      if (!file || !file.type.startsWith("image/")) { status.textContent = "That file is not an image. Choose a PNG, JPG or WebP."; return; }
-      if (file.size > 25 * 1024 * 1024) { status.textContent = "That image is over 25 MB. Choose a smaller one."; return; }
+      const again = "Drop another image here or click to choose one.";
+      if (!file || !file.type.startsWith("image/")) { setState("error", "That file is not an image", "Choose a PNG, JPG or WebP.", again); return; }
+      if (file.size > 25 * 1024 * 1024) { setState("error", "That image is too big", "It is over 25 MB. Choose a smaller one.", again); return; }
       const mode = (document.querySelector('input[name="mode"]:checked') || {}).value || "auto";
-      status.textContent = `Converting ${file.name}… Icons take a few seconds, detailed images and photos up to four minutes.`;
+      const t0 = Date.now(), live = $("#drop-live"), preview = URL.createObjectURL(file);
+      $("img", live).src = preview; live.hidden = false;            // the upload itself until the first SVG arrives
+      setState("busy", `Converting ${file.name}`, "Uploading", "Icons take a few seconds, detailed images and photos up to four minutes.");
       drop.classList.add("busy"); input.disabled = true;
+      let ok = false;
       try {
         const body = await shrink(file);
         let r;
@@ -421,16 +433,21 @@
           const e = await r.json().catch(() => ({}));   // hosts such as Vercel refuse big uploads with plain text
           throw new Error(e.error || (body.size > 4.5 * 1024 * 1024 ? "That image is too big for this server. Choose one under 4.5 MB." : r.status >= 500 ? "The converter took too long on this image. Try a simpler or smaller one." : "The converter could not read this image."));
         }
-        const j = await readStream(r, file.name);
+        const j = await readStream(r, file.name, t0);
         const id = `upload_${Date.now()}`;
         CASES.unshift({ id, title: file.name.replace(/\.[^.]+$/, "").slice(0, 28), level: "upload", kind: j.kind, input: URL.createObjectURL(file), ours_svg: j.svg,
           meta: { kind: j.kind, layers: j.layers, shapes: j.shapes, colours: j.colours, sec: j.sec } });
         $$(".filters button").forEach(x => x.setAttribute("aria-pressed", String(x.dataset.level === "all")));
         thumbs(); select(id);
-        status.textContent = `${KINDNAME[j.kind] || "Done"}: ${j.layers} layer${j.layers === 1 ? "" : "s"}, ${j.shapes} shape${j.shapes === 1 ? "" : "s"} in ${j.sec} s.`;
+        ok = true;
+        setState("done", `${KINDNAME[j.kind] || "Done"}: ${j.layers} layer${j.layers === 1 ? "" : "s"}, ${j.shapes} shape${j.shapes === 1 ? "" : "s"} in ${j.sec} s`,
+          `${file.name} is ready below.`, again);
         $("#examples").scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth" });
-      } catch (e) { status.textContent = e.message; }
-      finally { drop.classList.remove("busy"); input.disabled = false; input.value = ""; }
+      } catch (e) { setState("error", `Could not convert ${file.name}`, e.message, again); }
+      finally {
+        drop.classList.remove("busy"); input.disabled = false; input.value = "";
+        live.hidden = true; $("img", live).removeAttribute("src"); if (!ok) URL.revokeObjectURL(preview);
+      }
     }
     input.addEventListener("change", () => go(input.files[0]));
     ["dragenter", "dragover"].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add("over"); }));
