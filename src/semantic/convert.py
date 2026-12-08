@@ -136,7 +136,12 @@ def classify(rgb_small) -> Dict:
 
 # ------------------------------------------------------------------ routes
 def _hex(c):
-    return "#%02x%02x%02x" % tuple(int(round(float(v))) for v in c)
+    v = [int(round(float(x))) for x in c]
+    if min(v) >= 248:                                 # pure white / black inks read a shade off from their edges
+        v = [255, 255, 255]
+    elif max(v) <= 7:
+        v = [0, 0, 0]
+    return "#%02x%02x%02x" % tuple(v)
 
 
 def mono_svg(rgb, tones) -> str:
@@ -183,6 +188,27 @@ def place_on_page(svg, box, bg, W, H):
     for ch in list(root):
         g.append(ch)
     return etree.tostring(page, encoding="unicode")
+
+
+MATTES = ((255, 255, 255), (0, 0, 0), (255, 0, 255), (0, 255, 0), (0, 128, 255))
+
+
+def _matte(rgba) -> tuple:
+    """the colour a transparent picture is laid on before it is read: white, unless the artwork itself is white (a
+    white icon on white would vanish) -- then the matte colour its outer rim uses least. The page is dropped again at
+    the end (drop_page), so the SVG stays transparent."""
+    import cv2
+    a = np.asarray(rgba)
+    clear = (a[..., 3] < 128).astype(np.uint8)
+    # only the artwork's outer rim matters: white inside a coloured shape (teeth, eyes) stays visible on white
+    rim = (cv2.dilate(clear, np.ones((5, 5), np.uint8)) > 0) & (a[..., 3] >= 128)
+    ink = a[rim][:, :3].astype(np.int32)
+    if len(ink) == 0:
+        return MATTES[0]
+    if len(ink) > 200000:
+        ink = ink[:: len(ink) // 200000 + 1]
+    near = [float((np.abs(ink - np.array(m)).sum(1) < 90).mean()) for m in MATTES]
+    return MATTES[0] if near[0] < 0.1 else MATTES[int(np.argmin(near))]
 
 
 def drop_page(svg) -> str:
@@ -262,7 +288,7 @@ def convert(data: bytes, mode: str = "auto", fast: bool = False, deadline: float
     rgba = im.convert("RGBA")
     a = np.asarray(rgba)[..., 3]
     transparent = bool((np.concatenate([a[0], a[-1], a[:, 0], a[:, -1]]) < 16).mean() > 0.9)
-    im = Image.alpha_composite(Image.new("RGBA", im.size, "white"), rgba).convert("RGB")
+    im = Image.alpha_composite(Image.new("RGBA", im.size, _matte(rgba) if transparent else "white"), rgba).convert("RGB")
     W0, H0 = im.size
     box, bg = content_box(im)
     if box is not None:

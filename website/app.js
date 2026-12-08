@@ -356,7 +356,8 @@
         const s = Math.min(1, side / Math.max(bmp.width, bmp.height));
         const c = document.createElement("canvas"); c.width = Math.round(bmp.width * s); c.height = Math.round(bmp.height * s);
         c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
-        const type = file.type === "image/png" ? "image/png" : "image/jpeg";
+        // formats that can be transparent stay PNG (a JPEG would lose the transparency, and with it white icons)
+        const type = file.type === "image/jpeg" || file.type === "image/bmp" ? "image/jpeg" : "image/png";
         let blob = await new Promise(res => c.toBlob(res, type, 0.92));
         if (blob && blob.size > 4 * 1024 * 1024) blob = await new Promise(res => c.toBlob(res, "image/jpeg", 0.9));
         return blob && blob.size < file.size ? blob : file;
