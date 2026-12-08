@@ -208,13 +208,63 @@ def _matte(rgba) -> tuple:
     if len(ink) > 200000:
         ink = ink[:: len(ink) // 200000 + 1]
     near = [float((np.abs(ink - np.array(m)).sum(1) < 90).mean()) for m in MATTES]
-    return MATTES[0] if near[0] < 0.1 else MATTES[int(np.argmin(near))]
+    if near[0] < 0.1:
+        return MATTES[0]
+    # white is out: take the matte the whole artwork uses least (black on a white icon's visor or mouth would merge
+    # with a black matte and be dropped with the page), then the rim as tie-break
+    body = a[a[..., 3] >= 128][:, :3].astype(np.int32)
+    if len(body) > 200000:
+        body = body[:: len(body) // 200000 + 1]
+    used = [float((np.abs(body - np.array(m)).sum(1) < 90).mean()) for m in MATTES]
+    return MATTES[min(range(1, len(MATTES)), key=lambda i: (round(used[i], 3), near[i]))]
 
 
-def drop_page(svg) -> str:
-    """transparent input: remove the background shapes (data-role="stage" groups that are only a rectangle)"""
+def drop_page(svg, matte=(255, 255, 255)) -> str:
+    """transparent input: remove the background shapes (data-role="stage" groups that are only a rectangle). A
+    non-white matte is a colour the artwork does not use, so any shape painted in it is page too (edge fringes)."""
     from lxml import etree
     root = etree.fromstring(svg.encode("utf-8"))
+    if tuple(matte) != (255, 255, 255):
+        full = "#%02x%02x%02x" % tuple(matte)
+        names = {full, _hex(matte)}
+        if all(full[i] == full[i + 1] for i in (1, 3, 5)):
+            names.add("#" + full[1::2])                  # short form (#f0f)
+        # they trim the shapes drawn before them (an amodal shape's overflow): in a transparent SVG that trim becomes a
+        # cut, a <mask> on the earlier shapes of the same group
+        ns = root.tag[:-3] if root.tag.endswith("svg") else ""
+        vb = (root.get("viewBox") or "").split()
+        k = 0
+        for par in list(root.iter()):
+            if not isinstance(par.tag, str):
+                continue
+            kids = [c for c in par if isinstance(c.tag, str)]
+            cuts = [c for c in kids if not len(c) and (c.get("fill") or "").lower() in names]
+            if not cuts:
+                continue
+            last = kids.index(cuts[-1])
+            below = [c for c in kids[:last] if c not in cuts]
+            for c in cuts:
+                par.remove(c)
+            if not below or len(vb) != 4:
+                continue
+            k += 1
+            mid = f"page_cut_{k}"
+            defs = root.find(ns + "defs")
+            if defs is None:
+                defs = etree.Element(ns + "defs")
+                root.insert(0, defs)
+            m = etree.SubElement(defs, ns + "mask", id=mid, maskUnits="userSpaceOnUse", x=vb[0], y=vb[1],
+                                 width=vb[2], height=vb[3])
+            etree.SubElement(m, ns + "rect", x=vb[0], y=vb[1], width=vb[2], height=vb[3], fill="#fff")
+            for c in cuts:
+                c.set("fill", "#000")
+                c.attrib.pop("id", None)
+                m.append(c)
+            g = etree.Element(ns + "g", mask=f"url(#{mid})")
+            g.set("data-role", "cut")
+            par.insert(par.index(below[0]), g)
+            for c in below:
+                g.append(c)
     for e in list(root.iter()):
         if isinstance(e.tag, str) and e.get("data-role") == "stage":
             kids = [k for k in e if isinstance(k.tag, str)]
@@ -288,7 +338,14 @@ def convert(data: bytes, mode: str = "auto", fast: bool = False, deadline: float
     rgba = im.convert("RGBA")
     a = np.asarray(rgba)[..., 3]
     transparent = bool((np.concatenate([a[0], a[-1], a[:, 0], a[:, -1]]) < 16).mean() > 0.9)
-    im = Image.alpha_composite(Image.new("RGBA", im.size, _matte(rgba) if transparent else "white"), rgba).convert("RGB")
+    matte = _matte(rgba) if transparent else (255, 255, 255)
+    if matte == (255, 255, 255):
+        im = Image.alpha_composite(Image.new("RGBA", im.size, matte), rgba).convert("RGB")
+    else:
+        # no blending with a vivid matte: its mix with the edge (pink, between white and magenta) would be read as a
+        # third ink and fray the outline. Each pixel is either the artwork's own colour or the matte.
+        q = np.asarray(rgba)
+        im = Image.fromarray(np.where(q[..., 3:] >= 128, q[..., :3], np.array(matte, np.uint8)).astype(np.uint8))
     W0, H0 = im.size
     box, bg = content_box(im)
     if box is not None:
@@ -412,7 +469,7 @@ def convert(data: bytes, mode: str = "auto", fast: bool = False, deadline: float
         else:                                          # display size = the input's size (coordinates may be finer)
             svg = re.sub(r'(<svg [^>]*?)\swidth="[^"]*"\s+height="[^"]*"', lambda m: f'{m.group(1)} width="{W0}" height="{H0}"', svg, count=1)
         if transparent:
-            svg = drop_page(svg)
+            svg = drop_page(svg, matte)
         svg = re.sub(r"<svg\b", f'<svg data-generator="progressive-layered-svg" data-kind="{kind}"', svg, count=1)
         sec = time.time() - t0
     out = {"svg": svg, "kind": kind, "detected": info["kind"], "style": info.get("style"), "sec": round(sec, 2),
