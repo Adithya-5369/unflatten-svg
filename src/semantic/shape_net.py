@@ -1,0 +1,134 @@
+"""Learned shape recognition (a small CNN, ~1 MB, run on the CPU by OpenCV; no GPU needed).
+
+It looks at one shape's mask and says which designer shape it is meant to be (circle, ring, star, ...) and how many
+corners it has. It only proposes: every shape it suggests is still built as geometry and checked against the picture
+(MUST / FORBID, render check) before it is used. Trained on drawn shapes dirtied like real uploads
+(tools/shape_net). If the model file is missing, everything falls back to the geometric fitters."""
+import os
+from typing import Dict, Optional
+
+import cv2
+import numpy as np
+
+CLASSES = ["circle", "ellipse", "rect", "rounded_rect", "ring", "arc", "regular_polygon", "star", "free"]
+N = 64
+MODEL = os.path.join(os.path.dirname(os.path.abspath(__file__)), "models", "shape_net.onnx")
+
+
+def _model():
+    from .onnx_cpu import load
+    return load(MODEL, ["kind", "corners"], "NO_SHAPE_NET")
+
+
+def to_input(mask: np.ndarray) -> Optional[np.ndarray]:
+    """the mask cropped to its box, padded square, reduced to N x N (soft). Same as tools/shape_net/data.py"""
+    ys, xs = np.nonzero(mask)
+    if len(xs) < 8:
+        return None
+    x0, x1, y0, y1 = xs.min(), xs.max() + 1, ys.min(), ys.max() + 1
+    side = int(max(x1 - x0, y1 - y0) * 1.1) + 2
+    cx, cy = (x0 + x1) // 2, (y0 + y1) // 2
+    sq = np.zeros((side, side), np.float32)
+    sx0, sy0 = cx - side // 2, cy - side // 2
+    a0x, a0y = max(sx0, 0), max(sy0, 0)
+    a1x, a1y = min(sx0 + side, mask.shape[1]), min(sy0 + side, mask.shape[0])
+    sq[a0y - sy0:a1y - sy0, a0x - sx0:a1x - sx0] = mask[a0y:a1y, a0x:a1x]
+    interp = cv2.INTER_AREA if side >= N else cv2.INTER_LINEAR
+    return cv2.resize(sq, (N, N), interpolation=interp)
+
+
+def recognise(mask: np.ndarray) -> Optional[Dict]:
+    """{"kind", "p", "corners", "probs"} for one shape's mask, or None (no model / empty mask)"""
+    s = _model()
+    if s is None:
+        return None
+    x = to_input(np.asarray(mask, bool))
+    if x is None:
+        return None
+    # averaged over the four mirror images: steadier on borderline shapes
+    xs = np.stack([x, x[:, ::-1], x[::-1], x.T])[:, None].astype(np.float32)
+    out = s.run("mask", xs)
+    kind, corners = out["kind"], out["corners"]
+    def soft(z):
+        z = z - z.max(1, keepdims=True)
+        e = np.exp(z)
+        return (e / e.sum(1, keepdims=True)).mean(0)
+    p, c = soft(kind), soft(corners)
+    k = int(p.argmax())
+    return {"kind": CLASSES[k], "p": float(p[k]), "corners": int(c.argmax()), "probs": {n: float(v) for n, v in zip(CLASSES, p)}}
+
+
+def fit_regular(mask: np.ndarray, n: int, star: bool, ignore: Optional[np.ndarray] = None) -> Optional[Dict]:
+    """a regular polygon (n corners) or star (n tips) fitted straight to the mask: centre, radius (and inner radius),
+    turn -- found by maximising overlap. Used when the model says what the shape is but the outline is too ragged
+    (JPEG, grain) for the corner finder to see its true corners. ignore: pixels that do not count either way (hidden
+    behind a shape in front), so a partly covered star is fitted to its visible tips alone."""
+    from scipy.optimize import minimize
+    if n < 3:
+        return None
+    nl, cc, st, _ = cv2.connectedComponentsWithStats(np.asarray(mask, np.uint8), 8)
+    if nl < 2:
+        return None
+    mask = cc == 1 + int(st[1:, cv2.CC_STAT_AREA].argmax())          # the shape itself, not specks of grain
+    ys, xs = np.nonzero(mask)
+    if len(xs) < 30:
+        return None
+    if ignore is not None:                                          # the window includes the hidden part
+        yi, xi = np.nonzero(ignore | mask)
+        ys, xs = np.r_[ys, yi], np.r_[xs, xi]
+    x0, y0 = xs.min(), ys.min()
+    sub = mask[y0:ys.max() + 1, x0:xs.max() + 1].astype(np.float32)
+    care = np.ones_like(sub) if ignore is None else (~ignore[y0:ys.max() + 1, x0:xs.max() + 1]).astype(np.float32)
+    pad = 6
+
+    def pts(v):
+        cx, cy, R, t0 = v[:4]
+        if star:
+            k = np.arange(2 * n)
+            rr = np.where(k % 2 == 0, R, R * v[4])
+            t = t0 + np.pi * k / n
+        else:
+            rr = R
+            t = t0 + 2 * np.pi * np.arange(n) / n
+        return np.c_[cx + rr * np.cos(t), cy + rr * np.sin(t)]
+
+    def stage(side):
+        """target at this working size; the overlap loss of a shape v given in sub-pixel coordinates"""
+        sc = min(1.0, side / max(sub.shape))
+        rs = lambda a: np.pad(cv2.resize(a, None, fx=sc, fy=sc, interpolation=cv2.INTER_AREA) if sc < 1 else a, pad,
+                              constant_values=1.0 if a is care else 0.0)
+        tgt, wt = rs(sub), rs(care)
+        H, W = tgt.shape
+
+        def loss(v):
+            if v[2] <= 2 or (star and not 0.15 < v[4] < 0.95):
+                return 1e12
+            q = (pts(v) + 0.5) * sc - 0.5 + pad                            # sub pixel coords -> working coords
+            m = np.zeros((H * 4, W * 4), np.uint8)
+            cv2.fillPoly(m, [np.round(q * 64 + 24).astype(np.int32)], 1, lineType=cv2.LINE_8, shift=4)
+            return float((np.abs(cv2.resize(m.astype(np.float32), (W, H), interpolation=cv2.INTER_AREA) - tgt) * wt).sum()) / (sc * sc)
+        return loss
+
+    yy, xx = np.nonzero(sub > 0.5)
+    if ignore is not None:                                          # centre guess: the visible part and what covers it
+        yy, xx = np.nonzero((sub > 0.5) | (care < 0.5))
+    cx0, cy0 = xx.mean(), yy.mean()
+    R0 = float(np.percentile(np.sqrt((xx - cx0) ** 2 + (yy - cy0) ** 2), 99.5))
+    coarse = stage(120)
+    best = None
+    for t0 in np.linspace(0, 2 * np.pi / n, 16, endpoint=False):
+        for ri in ((0.3, 0.42, 0.55, 0.7) if star else (None,)):
+            for rs in (0.97, 1.03):
+                v = [cx0, cy0, R0 * rs, t0] + ([ri] if star else [])
+                L = coarse(v)
+                if best is None or L < best[0]:
+                    best = (L, v)
+    v = minimize(coarse, best[1], method="Nelder-Mead", options={"xatol": 0.05, "fatol": 1.0, "maxiter": 800}).x
+    # refine at a finer working size, starting from a small simplex round the coarse answer
+    fine = stage(420)
+    d = np.array([R0 * 0.01, R0 * 0.01, R0 * 0.01, 0.01] + ([0.01] if star else []))
+    simplex = np.vstack([v] + [v + np.eye(len(v))[j] * d[j] for j in range(len(v))])
+    res = minimize(fine, v, method="Nelder-Mead", options={"initial_simplex": simplex, "xatol": 0.01, "fatol": 0.2, "maxiter": 1500})
+    P = pts(res.x) + np.array([x0, y0])                                     # back to the mask's pixel coordinates
+    tag = '<polygon points="' + " ".join(f"{px + .5:.1f},{py + .5:.1f}" for px, py in P) + '"'
+    return {"kind": "star" if star else "regular_polygon", "tag": tag, "nodes": len(P), "err": float(res.fun)}

@@ -64,12 +64,17 @@ class _Ctx:
 
 
 # ------------------------------------------------------------------ primitives (pixel-centre coordinates)
+AMODAL_KINDS = {"circle", "ellipse", "rect", "rounded_rect", "ring", "regular_polygon", "star"}
+AMODAL_SHARE = float(os.environ.get("AMODAL_SHARE", 0.45))   # of the shape's own area may be hidden behind others
+ROBUST_ITERS = int(os.environ.get("ROBUST_ITERS", 8))
+
+
 def _circle(ctx, pts):
     if len(pts) < 8:
         return None
     P = pts
-    for _ in range(3):                                            # robust: refit without outlier points (stray tabs)
-        x, y = P[:, 0], P[:, 1]
+    for it in range(ROBUST_ITERS):                                # robust: refit without outlier points (stray tabs,
+        x, y = P[:, 0], P[:, 1]                                   # the corners where a shape in front cuts the outline)
         A = np.c_[x, y, np.ones_like(x)]
         s, *_ = np.linalg.lstsq(A, -(x * x + y * y), rcond=None)
         cx, cy = -s[0] / 2, -s[1] / 2
@@ -78,7 +83,7 @@ def _circle(ctx, pts):
             return None
         r = float(np.sqrt(r2))
         e = np.abs(np.hypot(pts[:, 0] - cx, pts[:, 1] - cy) - r)
-        keep = e < max(1.5, 2.5 * float(np.median(e)))
+        keep = e < (max(1.5, 2.5 * float(np.median(e))) if it < 3 else max(0.8, 2.0 * float(np.median(e))))
         if keep.sum() < 8 or keep.sum() == len(P):
             break
         P = pts[keep]
@@ -92,7 +97,7 @@ def _ellipse(ctx, pts):
     if len(pts) < 8:
         return None
     P = pts
-    for _ in range(3):                                            # robust refit, as for the circle
+    for it in range(ROBUST_ITERS):                                # robust refit, as for the circle
         try:
             (cx, cy), (w, h), ang = cv2.fitEllipse(P.astype(np.float32))
         except cv2.error:
@@ -102,7 +107,7 @@ def _ellipse(ctx, pts):
         t = np.radians(ang); dx, dy = pts[:, 0] - cx, pts[:, 1] - cy
         rho = np.hypot((dx * np.cos(t) + dy * np.sin(t)) / (w / 2), (-dx * np.sin(t) + dy * np.cos(t)) / (h / 2))
         e = np.abs(rho - 1) * min(w, h) / 2
-        keep = e < max(1.5, 2.5 * float(np.median(e)))
+        keep = e < (max(1.5, 2.5 * float(np.median(e))) if it < 3 else max(0.8, 2.0 * float(np.median(e))))
         if keep.sum() < 8 or keep.sum() == len(P):
             break
         P = pts[keep]
@@ -350,6 +355,36 @@ def _regular(ctx, pts, poly):
             _, a, M = best
             out.append((name, M, '<polygon points="' + " ".join(f"{_f(px + .5)},{_f(py + .5)}" for px, py in a) + '"', n))
     return out
+
+
+def _learned_regular(ctx, must, forbid):
+    """a star or regular polygon partly hidden behind shapes in front: the learned recogniser (shape_net) names it from
+    the visible part and its corner count, and it is fitted to the visible tips alone (the covered pixels do not
+    count). Offered as one more candidate; the MUST / FORBID check decides as for any other."""
+    try:
+        from .shape_net import recognise, fit_regular
+        free = ~must & ~forbid
+        if free.sum() < 0.05 * must.sum():
+            return []                                             # nothing hidden: the corner finder already saw it all
+        pred = recognise(must)
+        if not pred or pred["p"] < TRUST_P or pred["kind"] not in ("regular_polygon", "star"):
+            return []
+        star = pred["kind"] == "star"
+        n = pred["corners"] // 2 if star else pred["corners"]
+        if not 3 <= n <= 12:
+            return []
+        ys, xs = np.nonzero(must)
+        pad = int(0.6 * max(xs.ptp(), ys.ptp())) + 2              # hidden part: only the covering pixels near the shape
+        win = np.zeros_like(must)
+        win[max(0, ys.min() - pad):ys.max() + pad, max(0, xs.min() - pad):xs.max() + pad] = True
+        h = fit_regular(must, n, star, ignore=free & win)
+        if not h:
+            return []
+        H, W = must.shape
+        R = (_tag_alpha(h["tag"], W, H) >= 0.5)[ctx.y0:ctx.y1, ctx.x0:ctx.x1]
+        return [(h["kind"], R, h["tag"], h["nodes"])]
+    except Exception:
+        return []
 
 
 def _sharpen(loop, a, trim=2.0, max_move=3.0):
@@ -738,8 +773,15 @@ def synth_shape(must: np.ndarray, forbid: np.ndarray, full: np.ndarray, tols=(4.
         cand += poly
         if designer:
             cand += _regular(ctx, allp, poly) + _strokes(ctx)
+            if not strict and not any(c[0] in ("regular_polygon", "star") for c in cand):
+                cand += _learned_regular(ctx, must, forbid)
         for kind, R, tag, nodes in cand:
             ok, err = ctx.ok(R)
+            if (not ok and not strict and kind in AMODAL_KINDS and err <= 0.5 * ctx.lim
+                    and int((ctx.hard & ~R).sum()) <= ctx.hard_lim):
+                # a designer shape that follows its visible edge closely may go further behind what covers it than a
+                # free outline: its few parameters are pinned by the visible edge (half an ellipse fixes the rest)
+                ok = int((R & ~ctx.allowed).sum()) <= AMODAL_SHARE * int(R.sum())
             if ok and kind in ("ring", "arc") and not strict and err > 0.5 * ctx.lim:
                 ok = False                                         # a thin stroke shows any drift along its whole length
             if os.environ.get("DBG_SYNTH"): print("cand", kind, ok, round(err, 1), round(ctx.lim, 1), tag[:90])
@@ -841,6 +883,12 @@ def soft_alpha(rgb: np.ndarray, mask: np.ndarray, vis: Optional[np.ndarray] = No
     return alpha, care
 
 
+TRUST_P = float(os.environ.get("TRUST_P", 0.85))              # recogniser confidence needed to propose a shape
+TRUST_SLACK = float(os.environ.get("TRUST_SLACK", 1.8))       # edge error allowed for the named shape (one-shape picture)
+TRUST_IOU = float(os.environ.get("TRUST_IOU", 0.975))         # ... or its overlap with the mask (one-shape picture)
+TRUST_SLACK_PART = float(os.environ.get("TRUST_SLACK_PART", 1.3))   # ... and inside a busy picture
+
+
 def fit_exact(mask: np.ndarray, exact_dev: float = 0.4, curves: bool = True, rgb: Optional[np.ndarray] = None,
               vis: Optional[np.ndarray] = None, whole: bool = False) -> Optional[Dict]:
     """simplest geometry for a shape that must keep exactly its own outline (no hidden part, nothing free around it):
@@ -863,6 +911,26 @@ def fit_exact(mask: np.ndarray, exact_dev: float = 0.4, curves: bool = True, rgb
     cands = synth_shape(mask, forbid, mask, strict=True, curves=curves, tols=(2.5, 1.6, 1.0, 0.7, 0.5), return_all=True,
                         strict_lim=lim, soft=alpha if whole else None)
     cands = [c for c in (cands or []) if "residual" not in c]
+    # the learned recogniser (shape_net, CPU) says what the shape is meant to be. It only proposes: a star or regular
+    # polygon whose corners the ragged outline hid is fitted straight to the mask, and a shape of the kind it names is
+    # tried first and allowed a little more edge error (JPEG / grain raggedness) -- every one still passes the checks.
+    pred = None
+    try:
+        from .shape_net import recognise, fit_regular
+        pred = recognise(mask)
+        if pred and pred["p"] < TRUST_P:
+            pred = None
+        if pred and pred["kind"] in ("regular_polygon", "star") and not any(c["kind"] == pred["kind"] for c in cands):
+            star = pred["kind"] == "star"
+            n = pred["corners"] // 2 if star else pred["corners"]
+            h = fit_regular(mask, n, star) if 3 <= n <= 12 else None
+            if h:
+                cands.append(h)
+        if pred:
+            cands.sort(key=lambda c: c["kind"] != pred["kind"])
+    except Exception:
+        pred = None
+    if os.environ.get("DBG_EXACT"): print("shape_net", pred)
     if not cands:
         return None
     # sub-pixel check: pixel-centre tests let an edge drift; anti-aliased edges show that as a seam. The reference is the
@@ -885,10 +953,21 @@ def fit_exact(mask: np.ndarray, exact_dev: float = 0.4, curves: bool = True, rgb
             return float(np.abs(dif)[care].sum())
         base = gap(ref)
         for r in cands:
-            dev = gap(_tag_alpha(r["tag"], W, H))
+            ra = _tag_alpha(r["tag"], W, H)
+            dev = gap(ra)
+            # the recogniser named this shape and the picture is this one shape: on a ragged (JPEG, grain) outline the
+            # trace follows the noise and always looks closer, so the named shape is held to an absolute overlap instead
+            if pred and whole and r["kind"] == pred["kind"]:
+                rb = ra >= 0.5
+                iou = (rb & mask).sum() / max((rb | mask).sum(), 1)
+                if os.environ.get("DBG_EXACT"): print("trusted", r["kind"], "iou", round(float(iou), 4))
+                if iou >= TRUST_IOU:
+                    return r
             if os.environ.get("DBG_EXACT"): print("exact", r["kind"], r["nodes"], "dev", round(dev, 1), "traced", round(base, 1))
             # a named designer shape (circle, ring, star...) is worth a sliver of edge accuracy over an anonymous outline
             slack = 1.3 if whole and r["kind"] in PRIMITIVE_KINDS - {"ring", "arc"} else 1.05   # (thin strokes: none)
+            if pred and r["kind"] == pred["kind"]:
+                slack = max(slack, TRUST_SLACK if whole else TRUST_SLACK_PART)
             if dev <= slack * base + 2:
                 return r
         return None
