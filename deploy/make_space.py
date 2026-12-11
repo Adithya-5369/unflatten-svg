@@ -8,20 +8,27 @@
 The folder holds the Dockerfile, requirements.txt, src/, website/ and the Space README (with the
 Space settings in its header). Nothing else from the repo is copied.
 """
-import shutil, sys
+
+import shutil
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+# Build caches and local backup folders never belong in the Space.
 SKIP = shutil.ignore_patterns("__pycache__", "*.pyc", "_backup*")
 
 
 def main(out: str) -> None:
+    """Fill the folder `out` with the Space files, replacing what is there except its .git folder."""
     dst = Path(out).resolve()
-    if dst.exists() and any(p.name != ".git" for p in dst.iterdir()):
-        for p in dst.iterdir():
-            if p.name == ".git":
+    if dst.exists() and any(entry.name != ".git" for entry in dst.iterdir()):
+        for entry in dst.iterdir():
+            if entry.name == ".git":
                 continue
-            shutil.rmtree(p) if p.is_dir() else p.unlink()
+            if entry.is_dir():
+                shutil.rmtree(entry)
+            else:
+                entry.unlink()
     dst.mkdir(parents=True, exist_ok=True)
     for name in ("Dockerfile", ".dockerignore", "requirements.txt"):
         shutil.copy2(ROOT / name, dst / name)

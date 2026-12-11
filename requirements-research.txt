@@ -1,32 +1,16 @@
-# Core ML
-torch>=2.1.0
-transformers>=4.36.0
-accelerate>=0.25.0
-peft>=0.7.0
-bitsandbytes>=0.41.0
+# Extra packages for the research scripts (benchmarks, training). The converter itself only needs requirements.txt.
+-r requirements.txt
 
-# Image & SVG Processing
-Pillow>=10.0.0
-cairosvg>=2.7.0
-svgpathtools>=1.6.0
-lxml>=4.9.0
-beautifulsoup4>=4.12.0
+# benchmark data: src/evaluation/prepare_real_svgs.py
+datasets>=2.14
+pyarrow>=14.0
 
-# Evaluation & Metrics
-torchvision>=0.16.0
-torchmetrics>=1.2.0
-lpips>=0.1.4
-scikit-image>=0.22.0
-timm>=0.9.0
+# VTracer baseline: src/evaluation/dev_bench.py
+vtracer>=0.6
 
-# Utilities
-numpy>=1.24.0
-matplotlib>=3.7.0
-tqdm>=4.65.0
-pyyaml>=6.0
-jupyter>=1.0.0
+# shape network training and ONNX export: tools/shape_net/
+torch>=2.1
+onnx>=1.15
 
-# StarVector dependencies
-einops>=0.7.0
-safetensors>=0.4.0
-datasets>=2.14.0
+# optional CLIP part names for line art: src/semantic/grouping.py
+transformers>=4.36

@@ -1,18 +1,35 @@
-// light redesign extras: rotating word in the "finds ..." line, floating call-to-action between the hero and the end.
+/* unflatten.svg: small page extras (no dependencies).
+   1. The rotating word in the "unflatten.svg finds ..." line.
+   2. The floating "Convert an image" button: shown once the hero button has scrolled out of view,
+      hidden again while the upload box or the footer is on screen. */
 (() => {
   const words = ["hidden parts", "real circles", "layer order", "whole objects", "clean curves"];
-  const rot = document.getElementById("rot");
-  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if (rot && !reduce) {
-    let i = 0;
-    setInterval(() => { i = (i + 1) % words.length; rot.innerHTML = `<span>${words[i]}</span>`; }, 2200);
+  const rotatingWord = document.getElementById("rot");
+  const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (rotatingWord && !reduceMotion) {
+    let index = 0;
+    setInterval(() => {
+      index = (index + 1) % words.length;
+      // a fresh <span> restarts its CSS entry animation
+      rotatingWord.innerHTML = `<span>${words[index]}</span>`;
+    }, 2200);
   }
-  const fc = document.getElementById("float-cta"), heroCta = document.querySelector(".hero .cta");
-  if (!fc || !heroCta || !("IntersectionObserver" in window)) return;
+
+  const floatingCta = document.getElementById("float-cta");
+  const heroCta = document.querySelector(".hero .cta");
+  if (!floatingCta || !heroCta || !("IntersectionObserver" in window)) return;
   let pastHero = false;
-  const blockers = [...document.querySelectorAll("#try .try, .cta-band, .foot")], seen = new Set();
-  const upd = () => fc.classList.toggle("show", pastHero && seen.size === 0);
-  new IntersectionObserver(([e]) => { pastHero = !e.isIntersecting && e.boundingClientRect.top < 0; upd(); }).observe(heroCta);
-  const io = new IntersectionObserver(es => { es.forEach(e => e.isIntersecting ? seen.add(e.target) : seen.delete(e.target)); upd(); });
-  blockers.forEach(b => io.observe(b));
+  // the button would cover these, so it hides while any of them is visible
+  const blockers = [...document.querySelectorAll("#try .try, .cta-band, .foot")];
+  const visibleBlockers = new Set();
+  const updateFloatingCta = () => floatingCta.classList.toggle("show", pastHero && visibleBlockers.size === 0);
+  new IntersectionObserver(([entry]) => {
+    pastHero = !entry.isIntersecting && entry.boundingClientRect.top < 0;
+    updateFloatingCta();
+  }).observe(heroCta);
+  const blockerObserver = new IntersectionObserver(entries => {
+    entries.forEach(entry => entry.isIntersecting ? visibleBlockers.add(entry.target) : visibleBlockers.delete(entry.target));
+    updateFloatingCta();
+  });
+  blockers.forEach(blocker => blockerObserver.observe(blocker));
 })();

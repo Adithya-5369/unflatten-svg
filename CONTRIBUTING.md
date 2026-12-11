@@ -12,6 +12,8 @@ Thanks for helping. A few rules:
    [docs/RESULTS.md](docs/RESULTS.md).
 6. **No new heavy dependencies** in `requirements.txt` without asking first; the hosted converter is close to
    its size limit.
-7. **Be kind** in reviews and issues.
+7. **Keep the code readable.** Python must pass `ruff check .` and `ruff format --check .` (settings in
+   `pyproject.toml`). Use clear names, and comments that say why, not what.
+8. **Be kind** in reviews and issues.
 
 Found a bug? Open an issue with the image (if you can share it), the mode you used and what you expected.
