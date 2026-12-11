@@ -177,7 +177,7 @@ Evaluation:
 ## DesignerPro: designer exactness + progressive layering (`src/semantic/designer_pro.py`, 2026-12-05)
 
 Goal: keep designer mode's exact shapes and fidelity, but build the file progressively in designer layers, as
-layered mode does. `ours_pro` in `dev_bench`; `--pro` in `run_progressive_demo`. Every part can be switched off
+layered mode does. `ours_pro` in `dev_bench`. Every part can be switched off
 (`ours_pro:key=0/1,...`).
 
 Pipeline:
@@ -288,8 +288,8 @@ Changes:
    - Downloaded SVG-Stack `train-00000-of-00012` and `val` from Hugging Face.
    - Mined 5,465 designer-grouped SVGs from 25k train rows (previously 816).
    - Retrained the MLP. Held-out test with GT shapes: F1 0.489.
-   - Weights: `grouping_weights.json` is v3; v2 (816 files) is kept as `grouping_weights_v2_816.json`.
-   - A version with extra layout features (`grouping_weights_v4_layout.json`) was inconsistent across sets
+   - Weights: `grouping_weights.json` is v3; earlier versions are in the git history.
+   - A version with extra layout features (v4, in the git history) was inconsistent across sets
      (+0.05 on real200 tune, −0.09 on val tune), so it was not adopted.
 4. **Tested and left off** (they lower F1 against designer GT): attaching small details to the element they sit
    in (`attach_details`), and taking large frame-touching surfaces out of object groups (`free_surfaces`).

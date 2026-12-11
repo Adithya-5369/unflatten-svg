@@ -1,0 +1,19 @@
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+extend-exclude = ["data", "website/cases"]
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "B", "I", "UP", "SIM"]
+ignore = [
+    "B905",   # zip() without strict=: inputs are built to match, and strict= would change behaviour
+    "SIM108", # if/else blocks are often clearer than a long conditional expression
+]
+
+[tool.ruff.lint.isort]
+known-first-party = ["src"]
+
+[tool.ruff.lint.per-file-ignores]
+# not yet through the readability pass
+"src/semantic/progressive.py" = ["E501", "E731", "E741", "B007", "F841", "SIM115", "UP031", "SIM105"]
+"src/semantic/segmenter.py" = ["E501", "E731", "E741", "B007", "F841", "SIM115", "UP031", "SIM105"]

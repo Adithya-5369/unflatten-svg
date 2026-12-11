@@ -1,260 +1,415 @@
-/* unflatten.svg: product page logic (no dependencies). */
+/* unflatten.svg: product page logic (no dependencies).
+   Three parts share the helpers at the top:
+   - the hero window, which loops through a few examples: pixels, traced outlines, filled shapes, layers fanned out;
+   - the examples viewer: thumbnails, the SVG / input / compare artboard, the layer list and the Replay build;
+   - the converter: the upload box, which posts to /api/vectorize and shows the SVG as it is built.
+   The examples come from cases.js (window.CASES), written by website/build_cases.py. */
 (() => {
   "use strict";
-  const $ = (s, r = document) => r.querySelector(s);
-  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
-  const CASES = (window.CASES || []).map(c => ({ ...c, input: `cases/${c.id}/input.png` }));
+  const $ = (selector, root = document) => root.querySelector(selector);
+  const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
+  const CASES = (window.CASES || []).map(example => ({ ...example, input: `cases/${example.id}/input.png` }));
   const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const SVGNS = "http://www.w3.org/2000/svg";
-  const KIND = { circle: "circle", ellipse: "ellipse", rect: "rectangle", rounded_rect: "rounded rectangle", polygon: "polygon", path: "curve", patch: "patch" };
-  const KINDNAME = { mono: "One-colour icon", lineart: "Line art", layered: "Colour art" };
-  const LEVELNAME = { emoji: "Emoji", mono: "One colour", icon: "Icon", upload: "Your image" };
-  const wait = ms => new Promise(r => setTimeout(r, ms));
+  // Readable names for the data-shape values (or element names) the converter writes.
+  const SHAPE_NAME = { circle: "circle", ellipse: "ellipse", rect: "rectangle", rounded_rect: "rounded rectangle", polygon: "polygon", path: "curve", patch: "patch" };
+  const KIND_NAME = { mono: "One-colour icon", lineart: "Line art", layered: "Colour art" };
+  const LEVEL_NAME = { emoji: "Emoji", mono: "One colour", icon: "Icon", upload: "Your image" };
+  const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+  const capitalize = text => text.replace(/^./, ch => ch.toUpperCase());
 
-  // ---------- svg helpers ----------
-  let uid = 0;
-  function prefixIds(text, p) {                     // several inline SVGs share one document: keep their ids apart
-    return text.replace(/\bid="([^"]+)"/g, (m, a) => `id="${p}${a}"`)
-      .replace(/url\(#([^)]+)\)/g, (m, a) => `url(#${p}${a})`)
-      .replace(/href="#([^"]+)"/g, (m, a) => `href="#${p}${a}"`);
+  // ---------- SVG helpers ----------
+  let uid = 0;  // keeps the id prefixes of parsed SVGs unique
+
+  // Several inline SVGs share one document: prefix their ids, and the references to them, to keep them apart.
+  function prefixIds(text, prefix) {
+    return text.replace(/\bid="([^"]+)"/g, (match, id) => `id="${prefix}${id}"`)
+      .replace(/url\(#([^)]+)\)/g, (match, id) => `url(#${prefix}${id})`)
+      .replace(/href="#([^"]+)"/g, (match, id) => `href="#${prefix}${id}"`);
   }
+
+  // Parse SVG text into an element of this document, sized by CSS instead of its own width and height.
   function parseSVG(text, prefix) {
-    const el = new DOMParser().parseFromString(prefixIds(text, prefix || `s${uid++}-`), "image/svg+xml").documentElement;
-    if (el.nodeName !== "svg") throw new Error("Not an SVG");
-    el.removeAttribute("width"); el.removeAttribute("height");
-    el.setAttribute("preserveAspectRatio", "xMidYMid meet");
-    return document.importNode(el, true);
+    const svg = new DOMParser().parseFromString(prefixIds(text, prefix || `s${uid++}-`), "image/svg+xml").documentElement;
+    if (svg.nodeName !== "svg") throw new Error("Not an SVG");
+    svg.removeAttribute("width");
+    svg.removeAttribute("height");
+    svg.setAttribute("preserveAspectRatio", "xMidYMid meet");
+    return document.importNode(svg, true);
   }
-  const isBg = el => el.getAttribute("data-role") === "stage" && [...el.children].every(k => k.nodeName === "rect");
-  const drawables = svg => {                        // layers: top-level shapes/groups; placement wrappers are opened
-    const out = [], walk = node => [...node.children].forEach(n => {
-      if (["defs", "style", "title", "metadata", "desc"].includes(n.nodeName) || n.classList.contains("pts")) return;
-      if (n.nodeName === "g" && /artwork(_placed)?$/.test(n.getAttribute("id") || "")) walk(n); else out.push(n);
+
+  // The background layer is a stage group made only of rectangles.
+  const isBackground = el => el.getAttribute("data-role") === "stage" && [...el.children].every(child => child.nodeName === "rect");
+
+  // The layers of an SVG: its top-level shapes and groups. The artwork / artwork_placed wrapper groups are
+  // opened; non-drawing elements and the anchor-point overlay (.pts) are skipped.
+  function drawables(svg) {
+    const layers = [];
+    const walk = node => [...node.children].forEach(child => {
+      if (["defs", "style", "title", "metadata", "desc"].includes(child.nodeName) || child.classList.contains("pts")) return;
+      if (child.nodeName === "g" && /artwork(_placed)?$/.test(child.getAttribute("id") || "")) walk(child);
+      else layers.push(child);
     });
-    walk(svg); return out;
-  };
-  const shapesIn = el => el.matches("path,polygon,polyline,circle,ellipse,rect,use,text") ? [el] : $$("path,polygon,polyline,circle,ellipse,rect,use,text", el).filter(s => !s.closest("defs"));
-  function fillOf(el, svg) {
-    const s = shapesIn(el)[0]; if (!s) return "transparent";
-    let f = s.getAttribute("fill") || "#000";
-    const m = /url\(#([^)]+)\)/.exec(f);
-    if (m) { const stop = svg.querySelector(`[id="${m[1]}"] stop`); f = stop ? stop.getAttribute("stop-color") : "#999"; }
-    return f;
+    walk(svg);
+    return layers;
   }
+
+  // The drawing elements of a layer (the layer itself when it is one), ignoring anything inside <defs>.
+  const SHAPE_SELECTOR = "path,polygon,polyline,circle,ellipse,rect,use,text";
+  const shapesIn = el => el.matches(SHAPE_SELECTOR) ? [el] : $$(SHAPE_SELECTOR, el).filter(shape => !shape.closest("defs"));
+
+  // The colour shown for a layer: the fill of its first shape, or the first stop of the gradient it uses.
+  function fillOf(el, svg) {
+    const shape = shapesIn(el)[0];
+    if (!shape) return "transparent";
+    let fill = shape.getAttribute("fill") || "#000";
+    const gradientRef = /url\(#([^)]+)\)/.exec(fill);
+    if (gradientRef) {
+      const stop = svg.querySelector(`[id="${gradientRef[1]}"] stop`);
+      fill = stop ? stop.getAttribute("stop-color") : "#999";
+    }
+    return fill;
+  }
+
+  // A layer's display name (its data-object, its single shape kind, or "Group") and a summary of its shapes.
   function describe(el) {
-    if (isBg(el)) return { name: "Background", kind: "page" };
-    const kinds = shapesIn(el).map(s => s.getAttribute("data-shape") || s.nodeName);
-    const count = {}; kinds.forEach(k => count[k] = (count[k] || 0) + 1);
-    const kind = Object.entries(count).map(([k, n]) => n > 1 ? `${n} ${KIND[k] || k}s` : (KIND[k] || k)).join(", ");
-    const obj = el.getAttribute("data-object");
-    const name = obj ? obj.replace(/_/g, " ").replace(/^./, c => c.toUpperCase()) : (kinds.length === 1 ? (KIND[kinds[0]] || kinds[0]).replace(/^./, c => c.toUpperCase()) : "Group");
+    if (isBackground(el)) return { name: "Background", kind: "page" };
+    const kinds = shapesIn(el).map(shape => shape.getAttribute("data-shape") || shape.nodeName);
+    const count = {};
+    kinds.forEach(k => count[k] = (count[k] || 0) + 1);
+    const kind = Object.entries(count).map(([k, n]) => n > 1 ? `${n} ${SHAPE_NAME[k] || k}s` : (SHAPE_NAME[k] || k)).join(", ");
+    const object = el.getAttribute("data-object");
+    const name = object
+      ? capitalize(object.replace(/_/g, " "))
+      : (kinds.length === 1 ? capitalize(SHAPE_NAME[kinds[0]] || kinds[0]) : "Group");
     return { name, kind };
   }
+
+  // Anchor points of a path's "d" attribute. Control points come back as { x, y, handle: true, to }, where
+  // `to` is the anchor the handle is drawn from. Stops after about 4000 points.
   function pathAnchors(d) {
-    const out = [], tok = d.match(/[a-zA-Z]|-?\d*\.?\d+(?:e[-+]?\d+)?/g) || [];
-    let i = 0, cmd = "", x = 0, y = 0, sx = 0, sy = 0;
-    const num = () => parseFloat(tok[i++]);
-    while (i < tok.length) {
-      if (/[a-zA-Z]/.test(tok[i])) cmd = tok[i++];
-      const rel = cmd === cmd.toLowerCase(), C = cmd.toUpperCase();
-      if (C === "Z") { x = sx; y = sy; continue; }
-      if (C === "M" || C === "L" || C === "T") { let nx = num(), ny = num(); if (rel) { nx += x; ny += y; } x = nx; y = ny; if (C === "M") { sx = x; sy = y; cmd = rel ? "l" : "L"; } out.push({ x, y }); }
-      else if (C === "H") { x = rel ? x + num() : num(); out.push({ x, y }); }
-      else if (C === "V") { y = rel ? y + num() : num(); out.push({ x, y }); }
-      else if (C === "C" || C === "S" || C === "Q") {
-        const n = C === "C" ? 3 : 2, p = [];
-        for (let k = 0; k < n; k++) { let px = num(), py = num(); if (rel) { px += x; py += y; } p.push({ x: px, y: py }); }
-        const a = p[p.length - 1];
-        p.slice(0, -1).forEach((h, k) => out.push({ x: h.x, y: h.y, handle: true, to: k === 0 && C === "C" ? { x, y } : a }));
-        x = a.x; y = a.y; out.push({ x, y });
-      } else if (C === "A") { for (let k = 0; k < 5; k++) num(); let nx = num(), ny = num(); if (rel) { nx += x; ny += y; } x = nx; y = ny; out.push({ x, y }); }
-      else i++;
-      if (out.length > 4000) break;
+    const points = [];
+    const tokens = d.match(/[a-zA-Z]|-?\d*\.?\d+(?:e[-+]?\d+)?/g) || [];
+    let i = 0, command = "", x = 0, y = 0, startX = 0, startY = 0;
+    const nextNumber = () => parseFloat(tokens[i++]);
+    while (i < tokens.length) {
+      if (/[a-zA-Z]/.test(tokens[i])) command = tokens[i++];
+      const relative = command === command.toLowerCase(), type = command.toUpperCase();
+      if (type === "Z") { x = startX; y = startY; continue; }
+      if (type === "M" || type === "L" || type === "T") {
+        let nx = nextNumber(), ny = nextNumber();
+        if (relative) { nx += x; ny += y; }
+        x = nx; y = ny;
+        // further coordinate pairs after a moveto are implicit linetos
+        if (type === "M") { startX = x; startY = y; command = relative ? "l" : "L"; }
+        points.push({ x, y });
+      } else if (type === "H") {
+        x = relative ? x + nextNumber() : nextNumber();
+        points.push({ x, y });
+      } else if (type === "V") {
+        y = relative ? y + nextNumber() : nextNumber();
+        points.push({ x, y });
+      } else if (type === "C" || type === "S" || type === "Q") {
+        const count = type === "C" ? 3 : 2, controls = [];
+        for (let k = 0; k < count; k++) {
+          let px = nextNumber(), py = nextNumber();
+          if (relative) { px += x; py += y; }
+          controls.push({ x: px, y: py });
+        }
+        const end = controls[controls.length - 1];
+        // a cubic's first handle hangs off the current point; every other handle hangs off the end point
+        controls.slice(0, -1).forEach((h, k) => points.push({ x: h.x, y: h.y, handle: true, to: k === 0 && type === "C" ? { x, y } : end }));
+        x = end.x; y = end.y;
+        points.push({ x, y });
+      } else if (type === "A") {
+        for (let k = 0; k < 5; k++) nextNumber();  // radii, rotation and the two flags
+        let nx = nextNumber(), ny = nextNumber();
+        if (relative) { nx += x; ny += y; }
+        x = nx; y = ny;
+        points.push({ x, y });
+      } else i++;
+      if (points.length > 4000) break;
     }
-    return out;
+    return points;
   }
-  function anchorsOf(s) {
-    const n = a => parseFloat(s.getAttribute(a) || 0);
-    switch (s.nodeName) {
-      case "circle": { const cx = n("cx"), cy = n("cy"), r = n("r"); return [{ x: cx, y: cy, center: true }, { x: cx + r, y: cy }, { x: cx, y: cy - r }, { x: cx - r, y: cy }, { x: cx, y: cy + r }]; }
-      case "ellipse": { const cx = n("cx"), cy = n("cy"), rx = n("rx"), ry = n("ry"); return [{ x: cx, y: cy, center: true }, { x: cx + rx, y: cy }, { x: cx, y: cy - ry }, { x: cx - rx, y: cy }, { x: cx, y: cy + ry }]; }
-      case "rect": { const x = n("x"), y = n("y"), w = n("width"), h = n("height"); return [{ x, y }, { x: x + w, y }, { x: x + w, y: y + h }, { x, y: y + h }]; }
-      case "polygon": case "polyline": { const v = (s.getAttribute("points") || "").trim().split(/[\s,]+/).map(Number); const o = []; for (let k = 0; k + 1 < v.length; k += 2) o.push({ x: v[k], y: v[k + 1] }); return o; }
-      case "path": return pathAnchors(s.getAttribute("d") || "");
+
+  // Anchor points of one shape element in its own coordinates (the caller applies its transform).
+  function anchorsOf(shape) {
+    const num = name => parseFloat(shape.getAttribute(name) || 0);
+    switch (shape.nodeName) {
+      case "circle": {
+        const cx = num("cx"), cy = num("cy"), r = num("r");
+        return [{ x: cx, y: cy, center: true }, { x: cx + r, y: cy }, { x: cx, y: cy - r }, { x: cx - r, y: cy }, { x: cx, y: cy + r }];
+      }
+      case "ellipse": {
+        const cx = num("cx"), cy = num("cy"), rx = num("rx"), ry = num("ry");
+        return [{ x: cx, y: cy, center: true }, { x: cx + rx, y: cy }, { x: cx, y: cy - ry }, { x: cx - rx, y: cy }, { x: cx, y: cy + ry }];
+      }
+      case "rect": {
+        const x = num("x"), y = num("y"), w = num("width"), h = num("height");
+        return [{ x, y }, { x: x + w, y }, { x: x + w, y: y + h }, { x, y: y + h }];
+      }
+      case "polygon": case "polyline": {
+        const values = (shape.getAttribute("points") || "").trim().split(/[\s,]+/).map(Number);
+        const points = [];
+        for (let k = 0; k + 1 < values.length; k += 2) points.push({ x: values[k], y: values[k + 1] });
+        return points;
+      }
+      case "path": return pathAnchors(shape.getAttribute("d") || "");
     }
     return [];
   }
-  const mk = (tag, attrs) => { const e = document.createElementNS(SVGNS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); return e; };
+
+  function svgElement(tag, attrs) {
+    const el = document.createElementNS(SVGNS, tag);
+    for (const name in attrs) el.setAttribute(name, attrs[name]);
+    return el;
+  }
 
   // ---------- hero: raster -> trace -> fill -> layers ----------
-  async function hero() {
+  async function playHero() {
     const ids = ["emoji_1f600", "emoji_1f3ae", "emoji_1f3c4-1f3fd", "mono_1f6b2", "emoji_1f6a3-200d-2642-fe0f"];
-    const seq = ids.map(id => CASES.find(c => c.id === id)).filter(Boolean);
-    if (!seq.length) return;
-    const stack = $("#stack"), pix = $("#pix"), pixS = $("#pix-small"), anchors = $("#anchors"), phase = $$("#phase li");
-    const list = $("#live-layers"), code = $("#live-code"), status = $("#live-status");
+    const sequence = ids.map(id => CASES.find(example => example.id === id)).filter(Boolean);
+    if (!sequence.length) return;
+    const stack = $("#stack"), pix = $("#pix"), pixSmall = $("#pix-small"), anchors = $("#anchors"), phaseItems = $$("#phase li");
+    const layerList = $("#live-layers"), code = $("#live-code"), status = $("#live-status");
     const bar = $("#progress-bar");
-    const setPhase = p => { phase.forEach(li => li.classList.toggle("on", +li.dataset.p === p)); if (bar) bar.style.width = `${(p + 1) * 25}%`; };
-    const loadImg = src => new Promise(res => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = src; });
-    const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-    const short = (v, n) => (v.length > n ? v.slice(0, n) + "…" : v);
-    function codeLine(s) {
-      const t = s.nodeName, a = k => s.getAttribute(k);
-      const keys = { circle: ["cx", "cy", "r"], ellipse: ["cx", "cy", "rx", "ry"], rect: ["x", "y", "width", "height"], polygon: ["points"], path: ["d"] }[t] || [];
-      const attrs = keys.filter(a).map(k => `${k}=<span class="v">"${esc(short(a(k), k === "d" || k === "points" ? 14 : 6))}"</span>`);
-      if (a("fill")) attrs.push(`fill=<span class="v">"${esc(short(a("fill"), 9))}"</span>`);
-      return `<span class="k">&lt;${t}</span> ${attrs.join(" ")}/&gt;`;
+    const setPhase = phase => {
+      phaseItems.forEach(li => li.classList.toggle("on", +li.dataset.p === phase));
+      if (bar) bar.style.width = `${(phase + 1) * 25}%`;
+    };
+    // resolves with null when the image fails, so the animation still runs
+    const loadImage = src => new Promise(resolve => {
+      const image = new Image();
+      image.onload = () => resolve(image);
+      image.onerror = () => resolve(null);
+      image.src = src;
+    });
+    const escapeHtml = text => String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    const shorten = (value, max) => (value.length > max ? value.slice(0, max) + "…" : value);
+
+    // One shortened, syntax-coloured line of SVG source for a shape.
+    function codeLine(shape) {
+      const tag = shape.nodeName, attr = name => shape.getAttribute(name);
+      const keys = { circle: ["cx", "cy", "r"], ellipse: ["cx", "cy", "rx", "ry"], rect: ["x", "y", "width", "height"], polygon: ["points"], path: ["d"] }[tag] || [];
+      const attrs = keys.filter(attr).map(k => `${k}=<span class="v">"${escapeHtml(shorten(attr(k), k === "d" || k === "points" ? 14 : 6))}"</span>`);
+      if (attr("fill")) attrs.push(`fill=<span class="v">"${escapeHtml(shorten(attr("fill"), 9))}"</span>`);
+      return `<span class="k">&lt;${tag}</span> ${attrs.join(" ")}/&gt;`;
     }
+    // The source pane keeps only its last 14 lines.
     function pushCode(html) {
-      const line = document.createElement("span"); line.innerHTML = html; code.appendChild(line);
+      const line = document.createElement("span");
+      line.innerHTML = html;
+      code.appendChild(line);
       while (code.children.length > 14) code.firstChild.remove();
     }
-    const layerItem = (el, base) => {
-      const d = describe(el), f = fillOf(el, base);
-      const main = d.kind.replace(/^./, ch => ch.toUpperCase());
-      return `<li><span class="sw" style="background:${f}"></span><span>${esc(main)}<small>${esc(String(f).toLowerCase())}</small></span></li>`;
+    const layerItem = (el, baseSvg) => {
+      const description = describe(el), fill = fillOf(el, baseSvg);
+      const label = capitalize(description.kind);
+      return `<li><span class="sw" style="background:${fill}"></span><span>${escapeHtml(label)}<small>${escapeHtml(String(fill).toLowerCase())}</small></span></li>`;
     };
 
-    async function show(c, still) {
-      stack.innerHTML = ""; anchors.innerHTML = ""; list.innerHTML = ""; code.innerHTML = "";
-      stack.classList.remove("exploded"); stack.style.opacity = 1;
-      $("#win-title").textContent = `${c.title.toLowerCase().replace(/\s+/g, "-")}.png → layers.svg`;
-      $("#win-badge").textContent = KINDNAME[c.kind] || "Colour art";
-      const base = parseSVG(c.ours_svg, "hb-");
-      const vb = base.getAttribute("viewBox"); anchors.setAttribute("viewBox", vb); anchors.setAttribute("preserveAspectRatio", "xMidYMid meet");
-      const layersEls = drawables(base), n = layersEls.length;
-      layersEls.forEach((_, i) => {
-        const s = parseSVG(c.ours_svg, `h${uid++}-`), kids = drawables(s);
-        kids.forEach((k, j) => { if (j !== i) k.remove(); });
-        const sheet = document.createElement("div"); sheet.className = "sheet"; sheet.style.setProperty("--i", i); sheet.appendChild(s); stack.appendChild(sheet);
+    // Play one example through the four phases, or show its final state at once when `still` is set.
+    async function playExample(example, still) {
+      stack.innerHTML = ""; anchors.innerHTML = ""; layerList.innerHTML = ""; code.innerHTML = "";
+      stack.classList.remove("exploded");
+      stack.style.opacity = 1;
+      $("#win-title").textContent = `${example.title.toLowerCase().replace(/\s+/g, "-")}.png → layers.svg`;
+      $("#win-badge").textContent = KIND_NAME[example.kind] || "Colour art";
+      const baseSvg = parseSVG(example.ours_svg, "hb-");
+      const viewBox = baseSvg.getAttribute("viewBox");
+      anchors.setAttribute("viewBox", viewBox);
+      anchors.setAttribute("preserveAspectRatio", "xMidYMid meet");
+      const layerEls = drawables(baseSvg), layerCount = layerEls.length;
+      // one sheet per layer: a full copy of the SVG with every other layer removed, so the stack can fan out in 3D
+      layerEls.forEach((_, i) => {
+        const copy = parseSVG(example.ours_svg, `h${uid++}-`);
+        drawables(copy).forEach((layer, j) => { if (j !== i) layer.remove(); });
+        const sheet = document.createElement("div");
+        sheet.className = "sheet";
+        sheet.style.setProperty("--i", i);
+        sheet.appendChild(copy);
+        stack.appendChild(sheet);
       });
-      stack.style.setProperty("--gap", `${Math.max(12, Math.min(34, 210 / n))}px`);
+      stack.style.setProperty("--gap", `${Math.max(12, Math.min(34, 210 / layerCount))}px`);
       const sheets = $$(".sheet", stack);
-      const shapesOf = sh => $$("path, circle, ellipse, rect, polygon, use, text", sh).filter(s => !s.closest('[data-role="stage"]') && !s.closest("defs"));
+      const shapesOf = sheet => $$("path, circle, ellipse, rect, polygon, use, text", sheet).filter(shape => !shape.closest('[data-role="stage"]') && !shape.closest("defs"));
       const shapes = sheets.flatMap(shapesOf);
-      const im = await loadImg(c.input);
-      [pix, pixS].forEach(cv => { const x = cv.getContext("2d"); x.clearRect(0, 0, 24, 24); if (im) x.drawImage(im, 0, 0, 24, 24); });
-      const meta = c.meta || {}, total = meta.layers ?? layersEls.filter(e => !isBg(e)).length, nsh = meta.shapes ?? shapes.length;
-      const finalStatus = `${KINDNAME[c.kind] || "Colour art"}: ${total} layer${total === 1 ? "" : "s"}, ${nsh} shape${nsh === 1 ? "" : "s"}`;
+      const image = await loadImage(example.input);
+      [pix, pixSmall].forEach(canvas => {
+        const ctx = canvas.getContext("2d");
+        ctx.clearRect(0, 0, 24, 24);
+        if (image) ctx.drawImage(image, 0, 0, 24, 24);
+      });
+      const meta = example.meta || {};
+      const total = meta.layers ?? layerEls.filter(el => !isBackground(el)).length;
+      const shapeCount = meta.shapes ?? shapes.length;
+      const finalStatus = `${KIND_NAME[example.kind] || "Colour art"}: ${total} layer${total === 1 ? "" : "s"}, ${shapeCount} shape${shapeCount === 1 ? "" : "s"}`;
       if (still) {
-        pix.style.opacity = 0; stack.classList.add("exploded"); setPhase(3); status.textContent = finalStatus;
-        layersEls.slice().reverse().forEach(el => { if (!isBg(el)) list.insertAdjacentHTML("beforeend", layerItem(el, base)); });
-        shapes.slice(0, 14).forEach(s => pushCode(codeLine(s)));
+        pix.style.opacity = 0;
+        stack.classList.add("exploded");
+        setPhase(3);
+        status.textContent = finalStatus;
+        layerEls.slice().reverse().forEach(el => { if (!isBackground(el)) layerList.insertAdjacentHTML("beforeend", layerItem(el, baseSvg)); });
+        shapes.slice(0, 14).forEach(shape => pushCode(codeLine(shape)));
         return;
       }
-      // 0 raster
-      setPhase(0); status.textContent = "Reading pixels"; pix.style.opacity = 1; stack.style.visibility = "hidden";
+      // phase 0: the raster
+      setPhase(0);
+      status.textContent = "Reading pixels";
+      pix.style.opacity = 1;
+      stack.style.visibility = "hidden";
       await wait(1100);
-      // 1 trace: outlines draw layer by layer, anchors pop, the layer list and the SVG source fill in
-      setPhase(1); stack.style.visibility = "visible";
-      shapes.forEach(s => { s.style.transition = "none"; s.classList.add("trace"); });
-      const per = Math.max(120, Math.min(420, 2100 / n));
-      sheets.forEach((sh, i) => {
-        const el = layersEls[i];
+      // phase 1: outlines draw layer by layer, anchors pop, the layer list and the SVG source fill in
+      setPhase(1);
+      stack.style.visibility = "visible";
+      shapes.forEach(shape => { shape.style.transition = "none"; shape.classList.add("trace"); });
+      const perLayer = Math.max(120, Math.min(420, 2100 / layerCount));
+      sheets.forEach((sheet, i) => {
+        const el = layerEls[i];
         setTimeout(() => {
-          shapesOf(sh).forEach(s => {
-            let len = 0; try { len = s.getTotalLength(); } catch (e) { len = 0; }
-            if (len) s.animate([{ strokeDasharray: len, strokeDashoffset: len }, { strokeDasharray: len, strokeDashoffset: 0 }], { duration: 900, easing: "cubic-bezier(.5,0,.2,1)", fill: "both" });
-            pushCode(codeLine(s));
+          shapesOf(sheet).forEach(shape => {
+            let length = 0;
+            try { length = shape.getTotalLength(); } catch (e) { length = 0; }
+            if (length) shape.animate([{ strokeDasharray: length, strokeDashoffset: length }, { strokeDasharray: length, strokeDashoffset: 0 }], { duration: 900, easing: "cubic-bezier(.5,0,.2,1)", fill: "both" });
+            pushCode(codeLine(shape));
           });
-          if (!isBg(el)) {
-            list.insertAdjacentHTML("afterbegin", layerItem(el, base));
-            while (list.children.length > 11) list.lastChild.remove();
+          if (!isBackground(el)) {
+            layerList.insertAdjacentHTML("afterbegin", layerItem(el, baseSvg));
+            while (layerList.children.length > 11) layerList.lastChild.remove();
           }
-          status.textContent = `Tracing layer ${i + 1} of ${n}`;
-        }, i * per);
+          status.textContent = `Tracing layer ${i + 1} of ${layerCount}`;
+        }, i * perLayer);
       });
-      const W = parseFloat(vb.split(/\s+/)[2]) || 512, r = W / 150;
-      const pts = shapes.flatMap(s => anchorsOf(s).filter(p => !p.handle).map(p => ({ ...p, tf: s.getAttribute("transform") })));
-      const step = Math.max(1, Math.ceil(pts.length / 160));
-      pts.filter((_, k) => k % step === 0).forEach((p, k) => {
+      // anchor squares: about 160 of them at most, sized relative to the viewBox width
+      const width = parseFloat(viewBox.split(/\s+/)[2]) || 512, r = width / 150;
+      const points = shapes.flatMap(shape => anchorsOf(shape).filter(p => !p.handle).map(p => ({ ...p, tf: shape.getAttribute("transform") })));
+      const step = Math.max(1, Math.ceil(points.length / 160));
+      points.filter((_, k) => k % step === 0).forEach((p, k) => {
         if (!isFinite(p.x) || !isFinite(p.y)) return;
-        const g = mk("g", p.tf ? { transform: p.tf } : {});
-        const rc = mk("rect", { x: p.x - r, y: p.y - r, width: 2 * r, height: 2 * r, class: "pop" });
-        rc.style.animationDelay = `${300 + Math.min(k * 10, 1600)}ms`; g.appendChild(rc); anchors.appendChild(g);
+        const group = svgElement("g", p.tf ? { transform: p.tf } : {});
+        const square = svgElement("rect", { x: p.x - r, y: p.y - r, width: 2 * r, height: 2 * r, class: "pop" });
+        square.style.animationDelay = `${300 + Math.min(k * 10, 1600)}ms`;
+        group.appendChild(square);
+        anchors.appendChild(group);
       });
       pix.style.opacity = .3;
-      await wait(n * per + 1000);
-      // 2 fill
-      setPhase(2); status.textContent = "Filling shapes";
-      shapes.forEach(s => { s.style.transition = "fill-opacity .7s ease, stroke-width .7s ease"; s.classList.remove("trace"); s.getAnimations().forEach(a => a.cancel()); });
-      anchors.style.transition = "opacity .5s"; anchors.style.opacity = 0; pix.style.opacity = 0;
+      await wait(layerCount * perLayer + 1000);
+      // phase 2: fill
+      setPhase(2);
+      status.textContent = "Filling shapes";
+      shapes.forEach(shape => {
+        shape.style.transition = "fill-opacity .7s ease, stroke-width .7s ease";
+        shape.classList.remove("trace");
+        shape.getAnimations().forEach(animation => animation.cancel());
+      });
+      anchors.style.transition = "opacity .5s";
+      anchors.style.opacity = 0;
+      pix.style.opacity = 0;
       await wait(1000);
-      // 3 layers fan out, then settle
-      setPhase(3); status.textContent = finalStatus; anchors.innerHTML = ""; anchors.style.opacity = 1;
+      // phase 3: the layers fan out, then settle
+      setPhase(3);
+      status.textContent = finalStatus;
+      anchors.innerHTML = "";
+      anchors.style.opacity = 1;
       stack.classList.add("exploded");
       await wait(3000);
       stack.classList.remove("exploded");
       await wait(1300);
-      stack.style.transition = "transform 1.2s cubic-bezier(.2,.8,.2,1), opacity .5s"; stack.style.opacity = 0;
-      await wait(500); stack.style.transition = "";
+      stack.style.transition = "transform 1.2s cubic-bezier(.2,.8,.2,1), opacity .5s";
+      stack.style.opacity = 0;
+      await wait(500);
+      stack.style.transition = "";
     }
-    if (reduceMotion) { await show(seq[2] || seq[0], true); return; }
-    for (let k = 0; ; k = (k + 1) % seq.length) {
+
+    if (reduceMotion) { await playExample(sequence[2] || sequence[0], true); return; }
+    for (let k = 0; ; k = (k + 1) % sequence.length) {
+      // while the tab is hidden, wait and retry the same example
       if (document.hidden) { await wait(800); k--; continue; }
-      await show(seq[k], false);
+      await playExample(sequence[k], false);
     }
   }
 
   // ---------- examples viewer ----------
-  const ab = $("#artboard"), wrap = $("#ab-svg"), img = $("#ab-input");
-  const st = { c: null, mode: "ours", xray: false, points: false, svg: null, timer: [] };
+  const artboard = $("#artboard"), svgWrap = $("#ab-svg"), inputImage = $("#ab-input");
+  // example: the case on the artboard; mode: "ours" | "input" | "wipe"; xray / points: optional overlays;
+  // svg: the SVG element on the artboard; timers: pending Replay steps. anchorCount is set by drawPoints.
+  const viewer = { example: null, mode: "ours", xray: false, points: false, svg: null, timers: [] };
 
-  function thumbs(level = "all") {
-    const ul = $("#thumbs"); ul.innerHTML = "";
-    CASES.filter(c => level === "all" || c.level === level).forEach(c => {
-      const li = document.createElement("li"), b = document.createElement("button");
-      b.type = "button"; b.dataset.id = c.id; b.title = `${c.title} (${LEVELNAME[c.level] || ""})`;
-      b.setAttribute("aria-label", `${c.title}, ${LEVELNAME[c.level] || ""}`);
-      b.innerHTML = `<img src="${c.input}" alt="" loading="lazy" width="58" height="58">`;
-      if (st.c && st.c.id === c.id) b.setAttribute("aria-current", "true");
-      b.addEventListener("click", () => select(c.id));
-      li.appendChild(b); ul.appendChild(li);
+  function renderThumbs(level = "all") {
+    const ul = $("#thumbs");
+    ul.innerHTML = "";
+    CASES.filter(example => level === "all" || example.level === level).forEach(example => {
+      const li = document.createElement("li"), button = document.createElement("button");
+      button.type = "button";
+      button.dataset.id = example.id;
+      button.title = `${example.title} (${LEVEL_NAME[example.level] || ""})`;
+      button.setAttribute("aria-label", `${example.title}, ${LEVEL_NAME[example.level] || ""}`);
+      button.innerHTML = `<img src="${example.input}" alt="" loading="lazy" width="58" height="58">`;
+      if (viewer.example && viewer.example.id === example.id) button.setAttribute("aria-current", "true");
+      button.addEventListener("click", () => select(example.id));
+      li.appendChild(button);
+      ul.appendChild(li);
     });
   }
 
   function select(id) {
-    const c = CASES.find(x => x.id === id); if (!c) return;
-    st.c = c;
-    $$("#thumbs button").forEach(b => b.dataset.id === id ? b.setAttribute("aria-current", "true") : b.removeAttribute("aria-current"));
-    img.src = c.input; img.alt = `Input image: ${c.title}`;
+    const example = CASES.find(item => item.id === id);
+    if (!example) return;
+    viewer.example = example;
+    $$("#thumbs button").forEach(button => button.dataset.id === id ? button.setAttribute("aria-current", "true") : button.removeAttribute("aria-current"));
+    inputImage.src = example.input;
+    inputImage.alt = `Input image: ${example.title}`;
     render();
   }
 
+  // Redraw the artboard, the layer list and the download link for the current example and mode.
   function render() {
     stopBuild();
-    const text = st.c.ours_svg;
-    wrap.innerHTML = "";
-    st.svg = parseSVG(text);
-    wrap.appendChild(st.svg);
-    wrap.classList.toggle("xray", st.xray);
-    ab.dataset.mode = st.mode;
-    $("#wipe").hidden = $("#wipe-handle").hidden = st.mode !== "wipe";
-    $$(".seg button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.mode === st.mode)));
-    if (st.points) drawPoints();
-    layers();
-    $("#board-note").textContent = st.points ? `${st.nPts} anchor points` : "";
-    const dl = $("#dl-svg"); if (dl.href.startsWith("blob:")) URL.revokeObjectURL(dl.href);
-    dl.href = URL.createObjectURL(new Blob([text], { type: "image/svg+xml" }));
-    dl.download = `${st.c.id}.svg`;
+    const text = viewer.example.ours_svg;
+    svgWrap.innerHTML = "";
+    viewer.svg = parseSVG(text);
+    svgWrap.appendChild(viewer.svg);
+    svgWrap.classList.toggle("xray", viewer.xray);
+    artboard.dataset.mode = viewer.mode;
+    const hideWipe = viewer.mode !== "wipe";
+    $("#wipe-handle").hidden = hideWipe;
+    $("#wipe").hidden = hideWipe;
+    $$(".seg button").forEach(button => button.setAttribute("aria-pressed", String(button.dataset.mode === viewer.mode)));
+    if (viewer.points) drawPoints();
+    renderLayerList();
+    $("#board-note").textContent = viewer.points ? `${viewer.anchorCount} anchor points` : "";
+    const download = $("#dl-svg");
+    if (download.href.startsWith("blob:")) URL.revokeObjectURL(download.href);
+    download.href = URL.createObjectURL(new Blob([text], { type: "image/svg+xml" }));
+    download.download = `${viewer.example.id}.svg`;
   }
 
   const EYE_ON = `<svg viewBox="0 0 16 16"><path d="M1 8s2.5-5 7-5 7 5 7 5-2.5 5-7 5-7-5-7-5z"/><circle cx="8" cy="8" r="2"/></svg>`;
   const EYE_OFF = `<svg viewBox="0 0 16 16"><path d="M2 2l12 12M1 8s2.5-5 7-5c1.4 0 2.6.5 3.6 1.1M15 8s-2.5 5-7 5c-1.4 0-2.6-.5-3.6-1.1"/></svg>`;
-  function layers() {
-    const ol = $("#layer-list"); ol.innerHTML = "";
-    const els = drawables(st.svg), seen = {}, total = {};
-    els.forEach(el => { const n = describe(el).name; total[n] = (total[n] || 0) + 1; });
-    els.slice().reverse().forEach(el => {
-      const d = describe(el), li = document.createElement("li");
-      if (total[d.name] > 1) { seen[d.name] = (seen[d.name] || 0) + 1; d.name = `${d.name} ${total[d.name] - seen[d.name] + 1}`; }
-      li.innerHTML = `<button type="button" class="eye" aria-pressed="true" aria-label="Hide ${d.name}">${EYE_ON}</button>
-        <span class="swatch" style="background:${fillOf(el, st.svg)}"></span><span class="lname">${d.name}<span class="lkind">${d.kind}</span></span>`;
+
+  // The layer list, front layer first. Repeated names are numbered from the back ("Leaf 1" is the backmost).
+  function renderLayerList() {
+    const ol = $("#layer-list");
+    ol.innerHTML = "";
+    const layerEls = drawables(viewer.svg), seen = {}, total = {};
+    layerEls.forEach(el => { const name = describe(el).name; total[name] = (total[name] || 0) + 1; });
+    layerEls.slice().reverse().forEach(el => {
+      const description = describe(el), li = document.createElement("li");
+      if (total[description.name] > 1) {
+        seen[description.name] = (seen[description.name] || 0) + 1;
+        description.name = `${description.name} ${total[description.name] - seen[description.name] + 1}`;
+      }
+      li.innerHTML = `<button type="button" class="eye" aria-pressed="true" aria-label="Hide ${description.name}">${EYE_ON}</button>
+        <span class="swatch" style="background:${fillOf(el, viewer.svg)}"></span><span class="lname">${description.name}<span class="lkind">${description.kind}</span></span>`;
       const eye = $(".eye", li);
       eye.addEventListener("click", () => {
         const on = eye.getAttribute("aria-pressed") !== "true";
-        eye.setAttribute("aria-pressed", String(on)); eye.setAttribute("aria-label", `${on ? "Hide" : "Show"} ${d.name}`);
-        el.style.display = on ? "" : "none"; li.classList.toggle("off", !on); eye.innerHTML = on ? EYE_ON : EYE_OFF;
+        eye.setAttribute("aria-pressed", String(on));
+        eye.setAttribute("aria-label", `${on ? "Hide" : "Show"} ${description.name}`);
+        el.style.display = on ? "" : "none";
+        li.classList.toggle("off", !on);
+        eye.innerHTML = on ? EYE_ON : EYE_OFF;
       });
       li.addEventListener("mouseenter", () => el.classList.add("hl"));
       li.addEventListener("mouseleave", () => el.classList.remove("hl"));
@@ -262,200 +417,273 @@
     });
   }
 
+  // Overlay every anchor point (squares, circles for centres) and curve handle on the artboard SVG.
   function drawPoints() {
-    const vb = st.svg.viewBox.baseVal, r = 2.1 * (vb && vb.width ? vb.width : 256) / 256;
-    const g = mk("g", { class: "pts" }); st.nPts = 0;
-    $$("path,polygon,polyline,circle,ellipse,rect", st.svg).forEach(s => {
-      if (s.closest('[data-role="stage"]') || s.closest(".pts") || s.closest("defs")) return;
-      const sub = mk("g", s.getAttribute("transform") ? { transform: s.getAttribute("transform") } : {});
-      anchorsOf(s).forEach(p => {
+    const viewBox = viewer.svg.viewBox.baseVal, r = 2.1 * (viewBox && viewBox.width ? viewBox.width : 256) / 256;
+    const overlay = svgElement("g", { class: "pts" });
+    viewer.anchorCount = 0;
+    $$("path,polygon,polyline,circle,ellipse,rect", viewer.svg).forEach(shape => {
+      if (shape.closest('[data-role="stage"]') || shape.closest(".pts") || shape.closest("defs")) return;
+      const group = svgElement("g", shape.getAttribute("transform") ? { transform: shape.getAttribute("transform") } : {});
+      anchorsOf(shape).forEach(p => {
         if (!isFinite(p.x) || !isFinite(p.y)) return;
-        if (p.handle) { sub.appendChild(mk("line", { x1: p.to.x, y1: p.to.y, x2: p.x, y2: p.y })); sub.appendChild(mk("circle", { cx: p.x, cy: p.y, r: r * .6, class: "handle" })); }
-        else if (p.center) { sub.appendChild(mk("circle", { cx: p.x, cy: p.y, r, class: "anchor" })); st.nPts++; }
-        else { sub.appendChild(mk("rect", { x: p.x - r, y: p.y - r, width: 2 * r, height: 2 * r, class: "anchor" })); st.nPts++; }
+        if (p.handle) {
+          group.appendChild(svgElement("line", { x1: p.to.x, y1: p.to.y, x2: p.x, y2: p.y }));
+          group.appendChild(svgElement("circle", { cx: p.x, cy: p.y, r: r * .6, class: "handle" }));
+        } else if (p.center) {
+          group.appendChild(svgElement("circle", { cx: p.x, cy: p.y, r, class: "anchor" }));
+          viewer.anchorCount++;
+        } else {
+          group.appendChild(svgElement("rect", { x: p.x - r, y: p.y - r, width: 2 * r, height: 2 * r, class: "anchor" }));
+          viewer.anchorCount++;
+        }
       });
-      g.appendChild(sub);
+      overlay.appendChild(group);
     });
-    st.svg.appendChild(g);
+    viewer.svg.appendChild(overlay);
   }
 
-  function stopBuild() { st.timer.forEach(clearTimeout); st.timer = []; $("#t-build").textContent = "Replay"; }
-  function build() {
-    if (st.mode !== "ours") { st.mode = "ours"; render(); }
-    if (st.timer.length) { stopBuild(); render(); return; }
-    const els = drawables(st.svg); if (!els.length) return;
+  function stopBuild() {
+    viewer.timers.forEach(clearTimeout);
+    viewer.timers = [];
+    $("#t-build").textContent = "Replay";
+  }
+
+  // Replay: hide every layer, then bring them back one at a time, each outline drawn before it fills.
+  // Clicking again while it runs stops it.
+  function replayBuild() {
+    if (viewer.mode !== "ours") { viewer.mode = "ours"; render(); }
+    if (viewer.timers.length) { stopBuild(); render(); return; }
+    const layerEls = drawables(viewer.svg);
+    if (!layerEls.length) return;
     $("#t-build").textContent = "Stop";
-    els.forEach(e => e.style.opacity = 0);
-    const step = reduceMotion ? 300 : Math.max(360, Math.min(850, 5000 / els.length));
-    els.forEach((el, i) => st.timer.push(setTimeout(() => {
-      const d = describe(el);
-      $("#board-note").textContent = `Layer ${i + 1} of ${els.length}: ${d.name.toLowerCase()}`;
+    layerEls.forEach(el => el.style.opacity = 0);
+    const step = reduceMotion ? 300 : Math.max(360, Math.min(850, 5000 / layerEls.length));
+    layerEls.forEach((el, i) => viewer.timers.push(setTimeout(() => {
+      const description = describe(el);
+      $("#board-note").textContent = `Layer ${i + 1} of ${layerEls.length}: ${description.name.toLowerCase()}`;
       el.style.opacity = 1;
-      if (!reduceMotion) shapesIn(el).forEach(s => {
-        let len = 0; try { len = s.getTotalLength(); } catch (e) { len = 0; }
-        if (!len) return;
-        s.animate([{ strokeDasharray: len, strokeDashoffset: len, stroke: "var(--accent)", strokeWidth: 2, fillOpacity: 0 },
-          { strokeDasharray: len, strokeDashoffset: 0, stroke: "var(--accent)", strokeWidth: 2, fillOpacity: 0, offset: .6 },
-          { strokeDasharray: len, strokeDashoffset: 0, stroke: "var(--accent)", strokeWidth: 0, fillOpacity: 1 }], { duration: step * .95, easing: "ease-out" });
+      if (!reduceMotion) shapesIn(el).forEach(shape => {
+        let length = 0;
+        try { length = shape.getTotalLength(); } catch (e) { length = 0; }
+        if (!length) return;
+        shape.animate([{ strokeDasharray: length, strokeDashoffset: length, stroke: "var(--accent)", strokeWidth: 2, fillOpacity: 0 },
+          { strokeDasharray: length, strokeDashoffset: 0, stroke: "var(--accent)", strokeWidth: 2, fillOpacity: 0, offset: .6 },
+          { strokeDasharray: length, strokeDashoffset: 0, stroke: "var(--accent)", strokeWidth: 0, fillOpacity: 1 }], { duration: step * .95, easing: "ease-out" });
       });
-      if (i === els.length - 1) st.timer.push(setTimeout(() => { st.timer = []; $("#t-build").textContent = "Replay"; }, step));
+      if (i === layerEls.length - 1) viewer.timers.push(setTimeout(() => { viewer.timers = []; $("#t-build").textContent = "Replay"; }, step));
     }, 200 + i * step)));
   }
 
-  function copy(btn, text) {
-    navigator.clipboard.writeText(text).then(() => { const t = btn.textContent; btn.textContent = "Copied"; setTimeout(() => btn.textContent = t, 1400); },
-      () => { btn.textContent = "Select and copy"; });
+  function copyToClipboard(button, text) {
+    navigator.clipboard.writeText(text).then(() => {
+      const label = button.textContent;
+      button.textContent = "Copied";
+      setTimeout(() => button.textContent = label, 1400);
+    }, () => { button.textContent = "Select and copy"; });
   }
 
-  function wire() {
-    $$(".filters button").forEach(b => b.addEventListener("click", () => {
-      $$(".filters button").forEach(x => x.setAttribute("aria-pressed", String(x === b))); thumbs(b.dataset.level);
+  function wireControls() {
+    $$(".filters button").forEach(button => button.addEventListener("click", () => {
+      $$(".filters button").forEach(other => other.setAttribute("aria-pressed", String(other === button)));
+      renderThumbs(button.dataset.level);
     }));
-    $$(".seg button").forEach(b => b.addEventListener("click", () => { st.mode = b.dataset.mode; render(); }));
-    $("#t-build").addEventListener("click", build);
-    $("#wipe").addEventListener("input", e => ab.style.setProperty("--wipe", `${e.target.value}%`));
-    $("#copy-svg").addEventListener("click", e => copy(e.currentTarget, st.c.ours_svg));
-    // code tabs
+    $$(".seg button").forEach(button => button.addEventListener("click", () => { viewer.mode = button.dataset.mode; render(); }));
+    $("#t-build").addEventListener("click", replayBuild);
+    $("#wipe").addEventListener("input", e => artboard.style.setProperty("--wipe", `${e.target.value}%`));
+    $("#copy-svg").addEventListener("click", e => copyToClipboard(e.currentTarget, viewer.example.ours_svg));
+    // code tabs, with arrow-key navigation between them
     const tabs = $$('.tabs [role="tab"]');
-    const show = t => tabs.forEach(x => { const on = x === t; x.setAttribute("aria-selected", String(on)); x.tabIndex = on ? 0 : -1; $("#" + x.getAttribute("aria-controls")).hidden = !on; });
-    tabs.forEach((t, i) => {
-      t.addEventListener("click", () => show(t));
-      t.addEventListener("keydown", e => { const d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0; if (d) { const n = tabs[(i + d + tabs.length) % tabs.length]; show(n); n.focus(); } });
+    const showTab = tab => tabs.forEach(other => {
+      const on = other === tab;
+      other.setAttribute("aria-selected", String(on));
+      other.tabIndex = on ? 0 : -1;
+      $("#" + other.getAttribute("aria-controls")).hidden = !on;
+    });
+    tabs.forEach((tab, i) => {
+      tab.addEventListener("click", () => showTab(tab));
+      tab.addEventListener("keydown", e => {
+        const direction = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+        if (direction) {
+          const next = tabs[(i + direction + tabs.length) % tabs.length];
+          showTab(next);
+          next.focus();
+        }
+      });
     });
     $$(".panel pre").forEach(pre => {
-      const b = document.createElement("button"); b.type = "button"; b.className = "btn btn-dark btn-sm copy"; b.textContent = "Copy";
-      b.addEventListener("click", () => copy(b, pre.textContent)); pre.parentNode.insertBefore(b, pre);
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "btn btn-dark btn-sm copy";
+      button.textContent = "Copy";
+      button.addEventListener("click", () => copyToClipboard(button, pre.textContent));
+      pre.parentNode.insertBefore(button, pre);
     });
-    // header line on scroll + gentle reveal of sections
-    const nav = $(".nav"); const onScroll = () => nav.classList.toggle("scrolled", scrollY > 8); onScroll(); addEventListener("scroll", onScroll, { passive: true });
+    // header line on scroll, and a gentle reveal of the sections
+    const nav = $(".nav");
+    const onScroll = () => nav.classList.toggle("scrolled", scrollY > 8);
+    onScroll();
+    addEventListener("scroll", onScroll, { passive: true });
     if ("IntersectionObserver" in window && !reduceMotion) {
-      const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }), { threshold: .12 });
-      $$(".works, .sec, .card").forEach(el => { el.classList.add("reveal"); io.observe(el); });
+      const revealObserver = new IntersectionObserver(entries => entries.forEach(entry => {
+        if (entry.isIntersecting) { entry.target.classList.add("in"); revealObserver.unobserve(entry.target); }
+      }), { threshold: .12 });
+      $$(".works, .sec, .card").forEach(el => { el.classList.add("reveal"); revealObserver.observe(el); });
     }
   }
 
-  // ---------- converter (needs website/serve.py) ----------
-  // API_BASE comes from config.js: empty = same server as the page, else a hosted converter.
+  // ---------- converter (needs website/serve.py or the hosted API) ----------
+  // API_BASE comes from config.js: empty means the same server as the page, otherwise a hosted converter.
   const API_BASE = String(window.UNFLATTEN_API || "").replace(/\/+$/, "");
-  const api = p => API_BASE ? `${API_BASE}/api/${p}` : `api/${p}`;
-  async function demo() {
+  const api = path => API_BASE ? `${API_BASE}/api/${path}` : `api/${path}`;
+
+  async function setUpConverter() {
     const drop = $("#drop"), input = $("#file");
-    const IDLE_TITLE = "Drop an image or choose one", IDLE_SUB = "PNG, JPG or WebP. Big photos are scaled down first.";
-    // everything about an upload is shown inside the drop box: idle, busy (progress + the SVG so far), done, error
+    // Everything about an upload is shown inside the drop box: idle, busy (progress and the SVG so far), done, error.
     function setState(state, title, sub, hint = "") {
       drop.dataset.state = state;
-      $("#drop-title").textContent = title; $("#drop-sub").textContent = sub; $("#drop-hint").textContent = hint;
+      $("#drop-title").textContent = title;
+      $("#drop-sub").textContent = sub;
+      $("#drop-hint").textContent = hint;
       if (state !== "busy") { $("#drop-bar").style.width = "0"; }
     }
-    const status = { set textContent(t) { $("#drop-sub").textContent = t; } };
+    const setProgressText = text => { $("#drop-sub").textContent = text; };
     let online = false;
     try { online = (API_BASE || location.protocol.startsWith("http")) && (await fetch(api("health"), { cache: "no-store" })).ok; } catch (e) { online = false; }
     if (!online) {
-      drop.classList.add("disabled"); input.disabled = true; $("#offline").hidden = false; $("#modes").classList.add("off");
-      $("#drop-title").textContent = "Runs on your machine"; $("#drop-sub").textContent = "Start the local converter to upload.";
+      drop.classList.add("disabled");
+      input.disabled = true;
+      $("#offline").hidden = false;
+      $("#modes").classList.add("off");
+      $("#drop-title").textContent = "Runs on your machine";
+      $("#drop-sub").textContent = "Start the local converter to upload.";
       return;
     }
-    // big photos are scaled down in the browser first: the converter works at about 1000 px anyway, and hosted
-    // servers refuse uploads over 4.5 MB before the converter even sees them
+
+    // Big photos are scaled down in the browser first: the converter works at about 1000 px anyway, and hosted
+    // servers refuse uploads over 4.5 MB before the converter even sees them.
     async function shrink(file, side = 1600) {
       if (file.size <= 1.5 * 1024 * 1024) return file;
       try {
-        const bmp = await createImageBitmap(file);
-        const s = Math.min(1, side / Math.max(bmp.width, bmp.height));
-        const c = document.createElement("canvas"); c.width = Math.round(bmp.width * s); c.height = Math.round(bmp.height * s);
-        c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+        const bitmap = await createImageBitmap(file);
+        const scale = Math.min(1, side / Math.max(bitmap.width, bitmap.height));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.round(bitmap.width * scale);
+        canvas.height = Math.round(bitmap.height * scale);
+        canvas.getContext("2d").drawImage(bitmap, 0, 0, canvas.width, canvas.height);
         // formats that can be transparent stay PNG (a JPEG would lose the transparency, and with it white icons)
         const type = file.type === "image/jpeg" || file.type === "image/bmp" ? "image/jpeg" : "image/png";
-        let blob = await new Promise(res => c.toBlob(res, type, 0.92));
-        if (blob && blob.size > 4 * 1024 * 1024) blob = await new Promise(res => c.toBlob(res, "image/jpeg", 0.9));
+        let blob = await new Promise(resolve => canvas.toBlob(resolve, type, 0.92));
+        if (blob && blob.size > 4 * 1024 * 1024) blob = await new Promise(resolve => canvas.toBlob(resolve, "image/jpeg", 0.9));
         return blob && blob.size < file.size ? blob : file;
       } catch (e) { return file; }
     }
-    // the converter answers line by line: {"status", "t", "svg"?} while it works, then {"result"} or {"error"}
-    async function readStream(r, name, t0) {
-      const live = $("#drop-live"), img = $("img", live), bar = $("#drop-bar");
+
+    // The converter answers line by line: {"status", "t", "svg"?} while it works, then {"result"} or {"error"}.
+    // Status lines move the progress bar and partial SVGs replace the preview; resolves with the result.
+    async function readStream(response, startedAt) {
+      const live = $("#drop-live"), liveImage = $("img", live), bar = $("#drop-bar");
       bar.style.width = "4%";
-      let last = "Starting", url = null;
-      const show = () => { status.textContent = `${last} · ${Math.round((Date.now() - t0) / 1000)} s`; };
-      const tick = setInterval(show, 1000);
-      const ct = r.headers.get("Content-Type") || "";
+      let lastStatus = "Starting", previewUrl = null;
+      const elapsedSeconds = () => Math.round((Date.now() - startedAt) / 1000);
+      const showStatus = () => { setProgressText(`${lastStatus} · ${elapsedSeconds()} s`); };
+      const ticker = setInterval(showStatus, 1000);
+      const contentType = response.headers.get("Content-Type") || "";
       try {
-        if (!ct.includes("ndjson") || !r.body) return await r.json();        // an older server: one JSON answer
-        const reader = r.body.getReader(), dec = new TextDecoder(); let buf = "";
+        if (!contentType.includes("ndjson") || !response.body) return await response.json();  // a server that answers with one JSON object
+        const reader = response.body.getReader(), decoder = new TextDecoder();
+        let buffer = "";
         for (;;) {
           let chunk;
           try { chunk = await reader.read(); }
-          catch (e) { throw new Error(`The connection dropped after ${Math.round((Date.now() - t0) / 1000)} s, at: ${last}. Check your connection and try again.`); }
+          catch (e) { throw new Error(`The connection dropped after ${elapsedSeconds()} s, at: ${lastStatus}. Check your connection and try again.`); }
           const { value, done } = chunk;
           if (done) break;
-          buf += dec.decode(value, { stream: true });
-          let i;
-          while ((i = buf.indexOf("\n")) >= 0) {
-            const lineText = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
+          buffer += decoder.decode(value, { stream: true });
+          let newline;
+          while ((newline = buffer.indexOf("\n")) >= 0) {
+            const lineText = buffer.slice(0, newline).trim();
+            buffer = buffer.slice(newline + 1);
             if (!lineText) continue;
-            const m = JSON.parse(lineText);
-            if (m.error) throw new Error(m.error);
-            if (m.result) return m.result;
-            if (m.status) {
-              last = m.status; show();
-              const k = /layer (\d+) of (\d+)/.exec(m.status);
-              if (k) bar.style.width = `${Math.max(8, Math.round(100 * k[1] / k[2]))}%`;
-              else if (/shape (\d+) of (\d+)/.test(m.status)) bar.style.width = "30%";
-              else if (/grouping/.test(m.status)) bar.style.width = "15%";
+            const message = JSON.parse(lineText);
+            if (message.error) throw new Error(message.error);
+            if (message.result) return message.result;
+            if (message.status) {
+              lastStatus = message.status;
+              showStatus();
+              const layerProgress = /layer (\d+) of (\d+)/.exec(message.status);
+              if (layerProgress) bar.style.width = `${Math.max(8, Math.round(100 * layerProgress[1] / layerProgress[2]))}%`;
+              else if (/shape (\d+) of (\d+)/.test(message.status)) bar.style.width = "30%";
+              else if (/grouping/.test(message.status)) bar.style.width = "15%";
             }
-            if (m.svg) {
-              if (url) URL.revokeObjectURL(url);
-              url = URL.createObjectURL(new Blob([m.svg], { type: "image/svg+xml" })); img.src = url;
+            if (message.svg) {
+              if (previewUrl) URL.revokeObjectURL(previewUrl);
+              previewUrl = URL.createObjectURL(new Blob([message.svg], { type: "image/svg+xml" }));
+              liveImage.src = previewUrl;
             }
           }
         }
         throw new Error("The connection closed before the SVG was finished. Try again, or try a smaller image.");
       } finally {
-        clearInterval(tick); if (url) URL.revokeObjectURL(url);
+        clearInterval(ticker);
+        if (previewUrl) URL.revokeObjectURL(previewUrl);
       }
     }
-    async function go(file) {
+
+    // Convert one file and add the result to the examples as "Your image".
+    async function convertFile(file) {
       const again = "Drop another image here or click to choose one.";
       if (!file || !file.type.startsWith("image/")) { setState("error", "That file is not an image", "Choose a PNG, JPG or WebP.", again); return; }
       if (file.size > 25 * 1024 * 1024) { setState("error", "That image is too big", "It is over 25 MB. Choose a smaller one.", again); return; }
       const mode = (document.querySelector('input[name="mode"]:checked') || {}).value || "auto";
-      const t0 = Date.now(), live = $("#drop-live"), preview = URL.createObjectURL(file);
-      $("img", live).src = preview; live.hidden = false;            // the upload itself until the first SVG arrives
+      const startedAt = Date.now(), live = $("#drop-live"), preview = URL.createObjectURL(file);
+      $("img", live).src = preview;  // the upload itself, until the first partial SVG arrives
+      live.hidden = false;
       setState("busy", `Converting ${file.name}`, "Uploading", "Icons take a few seconds, detailed images and photos up to four minutes.");
-      drop.classList.add("busy"); input.disabled = true;
+      drop.classList.add("busy");
+      input.disabled = true;
       let ok = false;
       try {
         const body = await shrink(file);
-        let r;
-        try { r = await fetch(api(`vectorize?mode=${encodeURIComponent(mode)}&stream=1`), { method: "POST", body, headers: { "Content-Type": body.type || "application/octet-stream" } }); }
+        let response;
+        try { response = await fetch(api(`vectorize?mode=${encodeURIComponent(mode)}&stream=1`), { method: "POST", body, headers: { "Content-Type": body.type || "application/octet-stream" } }); }
         catch (e) { throw new Error("The converter did not answer in time. Try a simpler or smaller image, or try again in a minute."); }
-        if (!r.ok) {
-          const e = await r.json().catch(() => ({}));   // hosts such as Vercel refuse big uploads with plain text
-          throw new Error(e.error || (body.size > 4.5 * 1024 * 1024 ? "That image is too big for this server. Choose one under 4.5 MB." : r.status >= 500 ? "The converter took too long on this image. Try a simpler or smaller one." : "The converter could not read this image."));
+        if (!response.ok) {
+          const errorBody = await response.json().catch(() => ({}));  // hosts such as Vercel refuse big uploads with plain text
+          throw new Error(errorBody.error || (body.size > 4.5 * 1024 * 1024 ? "That image is too big for this server. Choose one under 4.5 MB." : response.status >= 500 ? "The converter took too long on this image. Try a simpler or smaller one." : "The converter could not read this image."));
         }
-        const j = await readStream(r, file.name, t0);
+        const result = await readStream(response, startedAt);
         const id = `upload_${Date.now()}`;
-        CASES.unshift({ id, title: file.name.replace(/\.[^.]+$/, "").slice(0, 28), level: "upload", kind: j.kind, input: URL.createObjectURL(file), ours_svg: j.svg,
-          meta: { kind: j.kind, layers: j.layers, shapes: j.shapes, colours: j.colours, sec: j.sec } });
-        $$(".filters button").forEach(x => x.setAttribute("aria-pressed", String(x.dataset.level === "all")));
-        thumbs(); select(id);
+        CASES.unshift({ id, title: file.name.replace(/\.[^.]+$/, "").slice(0, 28), level: "upload", kind: result.kind, input: URL.createObjectURL(file), ours_svg: result.svg,
+          meta: { kind: result.kind, layers: result.layers, shapes: result.shapes, colours: result.colours, sec: result.sec } });
+        $$(".filters button").forEach(button => button.setAttribute("aria-pressed", String(button.dataset.level === "all")));
+        renderThumbs();
+        select(id);
         ok = true;
-        setState("done", `${KINDNAME[j.kind] || "Done"}: ${j.layers} layer${j.layers === 1 ? "" : "s"}, ${j.shapes} shape${j.shapes === 1 ? "" : "s"} in ${j.sec} s`,
+        setState("done", `${KIND_NAME[result.kind] || "Done"}: ${result.layers} layer${result.layers === 1 ? "" : "s"}, ${result.shapes} shape${result.shapes === 1 ? "" : "s"} in ${result.sec} s`,
           `${file.name} is ready below.`, again);
         $("#examples").scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth" });
-      } catch (e) { setState("error", `Could not convert ${file.name}`, e.message, again); }
-      finally {
-        drop.classList.remove("busy"); input.disabled = false; input.value = "";
-        live.hidden = true; $("img", live).removeAttribute("src"); if (!ok) URL.revokeObjectURL(preview);
+      } catch (e) {
+        setState("error", `Could not convert ${file.name}`, e.message, again);
+      } finally {
+        drop.classList.remove("busy");
+        input.disabled = false;
+        input.value = "";
+        live.hidden = true;
+        $("img", live).removeAttribute("src");
+        if (!ok) URL.revokeObjectURL(preview);
       }
     }
-    input.addEventListener("change", () => go(input.files[0]));
-    ["dragenter", "dragover"].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add("over"); }));
-    ["dragleave", "drop"].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.remove("over"); }));
-    drop.addEventListener("drop", e => go(e.dataTransfer.files[0]));
+
+    input.addEventListener("change", () => convertFile(input.files[0]));
+    ["dragenter", "dragover"].forEach(type => drop.addEventListener(type, e => { e.preventDefault(); drop.classList.add("over"); }));
+    ["dragleave", "drop"].forEach(type => drop.addEventListener(type, e => { e.preventDefault(); drop.classList.remove("over"); }));
+    drop.addEventListener("drop", e => convertFile(e.dataTransfer.files[0]));
   }
 
-  thumbs(); wire();
-  if (CASES.length) select((CASES.find(c => c.id === "emoji_1f3c4-1f3fd") || CASES[0]).id);
-  demo(); hero();
+  renderThumbs();
+  wireControls();
+  if (CASES.length) select((CASES.find(example => example.id === "emoji_1f3c4-1f3fd") || CASES[0]).id);
+  setUpConverter();
+  playHero();
 })();

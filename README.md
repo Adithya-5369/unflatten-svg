@@ -103,7 +103,6 @@ python -m src.evaluation.underdraw_protocol run --variants ours_pro,vtracer
 | `src/semantic/progressive.py` | outline fitter: exact lines, sharp corners, sub-pixel edges |
 | `src/semantic/lineart.py` | line-art route |
 | `src/evaluation/` | benchmarks, metrics, statistics |
-| `src/models/`, `src/training/` | earlier StarVector-based experiments (closed-loop and RLRF), kept for reference |
 | `website/` | project page and local server |
 | `docs/` | architecture figure (and its generator), results log |
 

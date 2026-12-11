@@ -13,9 +13,11 @@ Z-order (who occludes whom) is inferred from geometry only (v2: hybrid evidence,
   - convexity   = of two touching regions, the one whose outline is MORE convex owns the shared
                   boundary (the occluded one has a 'bite' = concave notch at the contact).
 """
+
 from __future__ import annotations
+
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional, Tuple
+
 import cv2
 import numpy as np
 from scipy import ndimage as ndi
@@ -25,15 +27,15 @@ from skimage.color import rgb2lab
 @dataclass
 class Segment:
     id: int
-    mask: np.ndarray                      # bool HxW, VISIBLE pixels only
-    color: Tuple[int, int, int]
+    mask: np.ndarray  # bool HxW, VISIBLE pixels only
+    color: tuple[int, int, int]
     area: int
-    bbox: Tuple[int, int, int, int]       # x0,y0,x1,y1
+    bbox: tuple[int, int, int, int]  # x0,y0,x1,y1
     z: int = 0
     is_background: bool = False
-    label: Optional[str] = None
-    scores: Dict[str, float] = field(default_factory=dict)
-    occluders: List[int] = field(default_factory=list)   # ids of segments drawn directly above
+    label: str | None = None
+    scores: dict[str, float] = field(default_factory=dict)
+    occluders: list[int] = field(default_factory=list)  # ids of segments drawn directly above
 
 
 def _make_segment(i: int, mask: np.ndarray, rgb: np.ndarray) -> Segment:
@@ -52,20 +54,29 @@ def _majority_filter(lab: np.ndarray, k: int, size: int = 3) -> np.ndarray:
             best, arg = s, np.zeros(lab.shape, np.int32)
         else:
             m = s > best
-            best[m] = s[m]; arg[m] = c
+            best[m] = s[m]
+            arg[m] = c
     return arg
 
 
-def classical_segments(rgb: np.ndarray, merge_de: float = 14.0, min_area_frac: float = 4e-4,
-                       max_colors: int = 24, merge_bands: bool = True, step_de: float = 5.0,
-                       w_sol: float = 1.0, w_area: float = 2.0, sliver_frac: float = 0.001) -> List[Segment]:
+def classical_segments(
+    rgb: np.ndarray,
+    merge_de: float = 14.0,
+    min_area_frac: float = 4e-4,
+    max_colors: int = 24,
+    merge_bands: bool = True,
+    step_de: float = 5.0,
+    w_sol: float = 1.0,
+    w_area: float = 2.0,
+    sliver_frac: float = 0.001,
+) -> list[Segment]:
     H, W = rgb.shape[:2]
     lab = rgb2lab(rgb.astype(np.float32) / 255.0)
     q = (rgb >> 3).astype(np.int32)
     key = (q[..., 0] << 10) | (q[..., 1] << 5) | q[..., 2]
     uk, inv, cnt = np.unique(key.ravel(), return_inverse=True, return_counts=True)
     order = np.argsort(-cnt)
-    pal_lab: List[np.ndarray] = []
+    pal_lab: list[np.ndarray] = []
     for j in order:
         if cnt[j] < H * W * 5e-5 and pal_lab:
             break
@@ -75,10 +86,10 @@ def classical_segments(rgb: np.ndarray, merge_de: float = 14.0, min_area_frac: f
             pal_lab.append(c)
         if len(pal_lab) >= max_colors:
             break
-    P = np.stack(pal_lab)                                         # k x 3
-    d = np.linalg.norm(lab.reshape(-1, 1, 3) - P[None], axis=2)   # N x k
+    P = np.stack(pal_lab)  # k x 3
+    d = np.linalg.norm(lab.reshape(-1, 1, 3) - P[None], axis=2)  # N x k
     lbl = d.argmin(1).reshape(H, W).astype(np.int32)
-    lbl = _majority_filter(lbl, len(P), 3)                        # kills 1-px anti-alias slivers
+    lbl = _majority_filter(lbl, len(P), 3)  # kills 1-px anti-alias slivers
 
     comp_id = -np.ones((H, W), np.int32)
     comps = []
@@ -92,7 +103,7 @@ def classical_segments(rgb: np.ndarray, merge_de: float = 14.0, min_area_frac: f
         keep = [np.ones((H, W), bool)]
     for i, m in enumerate(keep):
         comp_id[m] = i
-    if (comp_id < 0).any():                                       # fill dropped pixels from nearest kept region
+    if (comp_id < 0).any():  # fill dropped pixels from nearest kept region
         _, (iy, ix) = ndi.distance_transform_edt(comp_id < 0, return_indices=True)
         comp_id = comp_id[iy, ix]
     segs = [_make_segment(i, comp_id == i, rgb) for i in range(len(keep))]
@@ -105,12 +116,16 @@ def classical_segments(rgb: np.ndarray, merge_de: float = 14.0, min_area_frac: f
     return segs
 
 
-def sam_segments(rgb: np.ndarray, checkpoint: str, model_type: str = "vit_b",
-                 min_area_frac: float = 4e-4) -> List[Segment]:
+def sam_segments(
+    rgb: np.ndarray, checkpoint: str, model_type: str = "vit_b", min_area_frac: float = 4e-4
+) -> list[Segment]:
     """SAM automatic masks -> non-overlapping visible partition (smaller masks painted on top)."""
     from segment_anything import SamAutomaticMaskGenerator, sam_model_registry  # lazy
+
     sam = sam_model_registry[model_type](checkpoint=checkpoint)
-    masks = SamAutomaticMaskGenerator(sam, min_mask_region_area=int(min_area_frac * rgb.shape[0] * rgb.shape[1])).generate(rgb)
+    masks = SamAutomaticMaskGenerator(
+        sam, min_mask_region_area=int(min_area_frac * rgb.shape[0] * rgb.shape[1])
+    ).generate(rgb)
     masks = sorted(masks, key=lambda m: -m["area"])
     H, W = rgb.shape[:2]
     owner = -np.ones((H, W), np.int32)
@@ -120,13 +135,16 @@ def sam_segments(rgb: np.ndarray, checkpoint: str, model_type: str = "vit_b",
     for i in range(len(masks)):
         vis = owner == i
         if vis.sum() >= max(12, min_area_frac * H * W):
-            segs.append(_make_segment(k, vis, rgb)); k += 1
+            segs.append(_make_segment(k, vis, rgb))
+            k += 1
     _mark_background(segs, H, W)
     infer_z_order(segs)
     return segs
 
 
-def merge_gradient_bands(segs: List[Segment], rgb: np.ndarray, step_de: float = 5.0, min_contact: int = 6) -> List[Segment]:
+def merge_gradient_bands(
+    segs: list[Segment], rgb: np.ndarray, step_de: float = 5.0, min_contact: int = 6
+) -> list[Segment]:
     """Palette clustering cuts a smooth gradient into colour BANDS (one shape -> several segments = fragmentation).
     A band boundary has no real colour step across it (adjacent pixels differ by ~1-2 dE); a true shape edge does (>>5 dE).
     Merge touching segments whose mean 1-pixel step across their shared boundary is below `step_de`."""
@@ -141,12 +159,14 @@ def merge_gradient_bands(segs: List[Segment], rgb: np.ndarray, step_de: float = 
 
     def find(x):
         while parent[x] != x:
-            parent[x] = parent[parent[x]]; x = parent[x]
+            parent[x] = parent[parent[x]]
+            x = parent[x]
         return x
 
-    sums: Dict[Tuple[int, int], List[float]] = {}
-    for dy, dx in ((0, 1), (1, 0)):                       # right and down neighbours cover every adjacent pixel pair once
-        a = lm[: H - dy, : W - dx]; b = lm[dy:, dx:]
+    sums: dict[tuple[int, int], list[float]] = {}
+    for dy, dx in ((0, 1), (1, 0)):  # right and down neighbours cover every adjacent pixel pair once
+        a = lm[: H - dy, : W - dx]
+        b = lm[dy:, dx:]
         sel = (a != b) & (a >= 0) & (b >= 0)
         ys, xs = np.nonzero(sel)
         if len(ys) == 0:
@@ -156,18 +176,19 @@ def merge_gradient_bands(segs: List[Segment], rgb: np.ndarray, step_de: float = 
         for u, v, d in zip(la.tolist(), lb.tolist(), dE.tolist()):
             k = (u, v) if u < v else (v, u)
             e = sums.setdefault(k, [0.0, 0])
-            e[0] += d; e[1] += 1
+            e[0] += d
+            e[1] += 1
     for (u, v), (tot, n) in sums.items():
         if n >= min_contact and tot / n < step_de:
             parent[find(u)] = find(v)
-    groups: Dict[int, np.ndarray] = {}
+    groups: dict[int, np.ndarray] = {}
     for i, sg in enumerate(segs):
         r = find(i)
         groups[r] = groups[r] | sg.mask if r in groups else sg.mask.copy()
     return [_make_segment(k, m, rgb) for k, m in enumerate(groups.values())]
 
 
-def absorb_slivers(segs: List[Segment], rgb: np.ndarray, min_px: int) -> List[Segment]:
+def absorb_slivers(segs: list[Segment], rgb: np.ndarray, min_px: int) -> list[Segment]:
     """Fragmentation fix: regions smaller than `min_px` (anti-alias debris, shading specks) are absorbed into the neighbour
     they share the longest boundary with. Smallest first. Costs a few pixels of detail, saves one element each."""
     if len(segs) < 2 or min_px <= 1:
@@ -187,12 +208,15 @@ def absorb_slivers(segs: List[Segment], rgb: np.ndarray, min_px: int) -> List[Se
         if not ok:
             continue
         _, j = max(ok)
-        masks[j] |= masks[i]; lm[masks[i]] = j; alive[i] = False; masks[i] = np.zeros_like(masks[i])
+        masks[j] |= masks[i]
+        lm[masks[i]] = j
+        alive[i] = False
+        masks[i] = np.zeros_like(masks[i])
     out = [m for m, a in zip(masks, alive) if a]
     return [_make_segment(k, m, rgb) for k, m in enumerate(out)]
 
 
-def _mark_background(segs: List[Segment], H: int, W: int):
+def _mark_background(segs: list[Segment], H: int, W: int):
     border = np.zeros((H, W), bool)
     border[0, :] = border[-1, :] = border[:, 0] = border[:, -1] = True
     best, best_touch = None, 0.0
@@ -216,14 +240,20 @@ def _solidity(m: np.ndarray) -> float:
 def _hull_mask(m: np.ndarray) -> np.ndarray:
     cs, _ = cv2.findContours(m.astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
     h = np.zeros(m.shape, np.uint8)
-    for c in cs:                                   # per component: a dent is local, never bridge separate blobs
+    for c in cs:  # per component: a dent is local, never bridge separate blobs
         if len(c) >= 3:
             cv2.fillPoly(h, [cv2.convexHull(c)], 1)
     return h.astype(bool)
 
 
-def infer_z_order(segs: List[Segment], w_sol: float = 1.0, w_area: float = 2.0,
-                  sol_scale: float = 0.08, margin: float = 0.25, w_dent: float = 0.0) -> None:
+def infer_z_order(
+    segs: list[Segment],
+    w_sol: float = 1.0,
+    w_area: float = 2.0,
+    sol_scale: float = 0.08,
+    margin: float = 0.25,
+    w_dent: float = 0.0,
+) -> None:
     """Fills seg.z (0 = bottom) and seg.occluders (direct occluders) in place."""
     n = len(segs)
     H, W = segs[0].mask.shape
@@ -231,29 +261,33 @@ def infer_z_order(segs: List[Segment], w_sol: float = 1.0, w_area: float = 2.0,
     for s in segs:
         lm[s.mask] = s.id
     idx = {s.id: s for s in segs}
-    nb: Dict[int, set] = {}
+    nb: dict[int, set] = {}
     for s in segs:
         ring = cv2.dilate(s.mask.astype(np.uint8), np.ones((3, 3), np.uint8), iterations=2).astype(bool) & ~s.mask
         nb[s.id] = set(int(v) for v in np.unique(lm[ring]) if v >= 0)
     sol = {s.id: _solidity(s.mask) for s in segs}
     dent = {s.id: (_hull_mask(s.mask) & ~s.mask) for s in segs} if w_dent > 0 else {}
-    over: Dict[int, set] = {s.id: set() for s in segs}      # over[a] = ids that a is ABOVE
+    over: dict[int, set] = {s.id: set() for s in segs}  # over[a] = ids that a is ABOVE
     for a in segs:
         for b_id in nb[a.id]:
             b = idx[b_id]
             if a.id >= b.id:
                 continue
-            if a.is_background:   top, bot = b, a
-            elif b.is_background: top, bot = a, b
-            elif nb[a.id] == {b.id}:  top, bot = a, b        # a enclosed by b
-            elif nb[b.id] == {a.id}:  top, bot = b, a
+            if a.is_background:
+                top, bot = b, a
+            elif b.is_background or nb[a.id] == {b.id}:
+                top, bot = a, b
+            elif nb[b.id] == {a.id}:
+                top, bot = b, a
             else:
                 # evidence that A is ABOVE B: convexity (occluded region has a bite) + area prior (artists draw big shapes first)
-                e = (w_sol * float(np.clip((sol[a.id] - sol[b.id]) / sol_scale, -1, 1))
-                     + w_area * float(np.clip(np.log(max(b.area, 1) / max(a.area, 1)) / np.log(4.0), -1, 1)))
+                e = w_sol * float(np.clip((sol[a.id] - sol[b.id]) / sol_scale, -1, 1)) + w_area * float(
+                    np.clip(np.log(max(b.area, 1) / max(a.area, 1)) / np.log(4.0), -1, 1)
+                )
                 if w_dent > 0:
                     # BITE cue: the shape behind has a dent where the front shape sits (a trunk's top edge curves around the crown)
-                    a_in_b = float((dent[b.id] & a.mask).sum()); b_in_a = float((dent[a.id] & b.mask).sum())
+                    a_in_b = float((dent[b.id] & a.mask).sum())
+                    b_in_a = float((dent[a.id] & b.mask).sum())
                     e += w_dent * (a_in_b - b_in_a) / (a_in_b + b_in_a + 4.0)
                 if abs(e) < margin:
                     continue
@@ -263,17 +297,19 @@ def infer_z_order(segs: List[Segment], w_sol: float = 1.0, w_area: float = 2.0,
     indeg = {s.id: 0 for s in segs}
     for t, bots in over.items():
         for b in bots:
-            indeg[t] += 1                                      # t needs b drawn first
+            indeg[t] += 1  # t needs b drawn first
     ready = sorted([i for i in indeg if indeg[i] == 0], key=lambda i: -idx[i].area)
     z, placed = 0, set()
     while len(placed) < n:
-        if not ready:                                          # cycle: break by area
+        if not ready:  # cycle: break by area
             rest = sorted([i for i in indeg if i not in placed], key=lambda i: -idx[i].area)
             ready = [rest[0]]
         cur = ready.pop(0)
         if cur in placed:
             continue
-        idx[cur].z = z; z += 1; placed.add(cur)
+        idx[cur].z = z
+        z += 1
+        placed.add(cur)
         for t, bots in over.items():
             if cur in bots and t not in placed:
                 indeg[t] -= 1

@@ -2,7 +2,7 @@
 
 ![Final architecture](architecture_final.png)
 
-The figure is generated from code: `docs/figure/make_figure_v3.py` (assets in `docs/figure/assets_v2/`).
+The figure is generated from code: `docs/figure/make_figure.py` (assets in `docs/figure/assets_v2/`).
 Red stars mark the components that are new in this work.
 
 ## 1. Recognise + designer-exact regions

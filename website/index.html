@@ -107,7 +107,7 @@
           <svg viewBox="0 0 320 220"><circle class="hid-out" cx="135" cy="110" r="70"/><circle class="hid-fill" cx="135" cy="110" r="70"/><rect class="front" x="160" y="52" width="122" height="116" rx="18"/></svg>
         </div>
         <div class="card-copy"><h3>Covered parts come back</h3>
-        <p>When one shape covers another, the one underneath is still drawn whole. Move the top shape and nothing is missing.</p></div>
+          <p>When one shape covers another, the one underneath is still drawn whole. Move the top shape and nothing is missing.</p></div>
       </article>
       <article class="card b-wide">
         <div class="viz viz-geo" aria-hidden="true">
@@ -174,7 +174,8 @@
   <section id="examples" class="sec" aria-labelledby="ex-title">
     <div class="sec-head">
       <div>
-      <h2 class="sec-title" id="ex-title">Open any <span class="hl">layer</span>.</h2></div>
+        <h2 class="sec-title" id="ex-title">Open any <span class="hl">layer</span>.</h2>
+      </div>
       <div class="filters" role="group" aria-label="Filter examples">
         <button type="button" data-level="all" aria-pressed="true">All</button>
         <button type="button" data-level="emoji" aria-pressed="false">Emoji</button>
@@ -218,7 +219,8 @@
   <section id="how" class="sec" aria-labelledby="how-title">
     <div class="how-head">
       <div>
-      <h2 class="sec-title" id="how-title">From a flat image to<br>editable layers in 4 steps.</h2></div>
+        <h2 class="sec-title" id="how-title">From a flat image to<br>editable layers in 4 steps.</h2>
+      </div>
       <p>If you can open a PNG, you can use unflatten.svg. Every layer is checked by rendering before it stays.</p>
     </div>
     <ol class="rows" role="list">
@@ -309,19 +311,21 @@ curl -X POST --data-binary @icon.png "localhost:8000/api/vectorize?mode=auto"</c
   <!-- ============ faq ============ -->
   <section id="faq" class="sec" aria-labelledby="faq-title">
     <div class="faq-wrap">
-    <div><h2 class="sec-title" id="faq-title">Questions<span class="hl">?</span></h2>
-      <p class="sec-sub">Anything else? Open an issue on GitHub.</p></div>
-    <div class="faq">
-      <details><summary>What images work best?</summary><p>Flat artwork: icons, emoji, logos, badges, stickers, line drawings and seals. Photographs and heavy textures are out of scope.</p></details>
-      <details><summary>Can I edit the result in Figma or Illustrator?</summary><p>Yes. The output is a plain SVG with one group per object, shapes in back-to-front order and the hidden parts kept, so you can move a shape and find a complete shape underneath.</p></details>
-      <details><summary>Does it need a GPU or an internet connection?</summary><p>No. It is plain Python that runs on a laptop CPU, usually in a few seconds per icon. Nothing is uploaded anywhere.</p></details>
-      <details><summary>What does "one layer" mean?</summary><p>When the image is a single colour on a plain background, it is written as exactly one path. Auto mode detects this for you.</p></details>
-      <details><summary>Is it open source?</summary><p>Yes, the code, the examples and the architecture are on GitHub.</p></details>
-    </div>
+      <div>
+        <h2 class="sec-title" id="faq-title">Questions<span class="hl">?</span></h2>
+        <p class="sec-sub">Anything else? Open an issue on GitHub.</p>
+      </div>
+      <div class="faq">
+        <details><summary>What images work best?</summary><p>Flat artwork: icons, emoji, logos, badges, stickers, line drawings and seals. Photographs and heavy textures are out of scope.</p></details>
+        <details><summary>Can I edit the result in Figma or Illustrator?</summary><p>Yes. The output is a plain SVG with one group per object, shapes in back-to-front order and the hidden parts kept, so you can move a shape and find a complete shape underneath.</p></details>
+        <details><summary>Does it need a GPU or an internet connection?</summary><p>No. It is plain Python that runs on a laptop CPU, usually in a few seconds per icon. Nothing is uploaded anywhere.</p></details>
+        <details><summary>What does "one layer" mean?</summary><p>When the image is a single colour on a plain background, it is written as exactly one path. Auto mode detects this for you.</p></details>
+        <details><summary>Is it open source?</summary><p>Yes, the code, the examples and the architecture are on GitHub.</p></details>
+      </div>
     </div>
   </section>
 
-
+  <!-- ============ contribute ============ -->
   <section id="contribute" class="sec contrib" aria-labelledby="contrib-title">
     <div class="sec-head">
       <div>
@@ -352,6 +356,7 @@ curl -X POST --data-binary @icon.png "localhost:8000/api/vectorize?mode=auto"</c
   <p class="foot-credit">a product by <a href="https://www.linkedin.com/company/bafflinglabs/" target="_blank" rel="noopener">Baffling Labs</a></p>
 </footer>
 
+<!-- floating "Convert an image" button, shown by extras.js -->
 <a class="btn btn-light float-cta" id="float-cta" href="#try"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3"/></svg>Convert an image</a>
 
 <script src="config.js"></script>

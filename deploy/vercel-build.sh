@@ -6,8 +6,10 @@ set -euo pipefail
 dnf install -y -q cairo >/dev/null
 out=lib/cairo
 rm -rf "$out" && mkdir -p "$out"
+# The C runtime, loader and C++ runtime already exist in the function image: do not copy them.
 skip='^(linux-vdso|ld-linux|libc\.so|libm\.so|libdl\.so|libpthread\.so|librt\.so|libresolv\.so|libgcc_s\.so|libstdc\+\+\.so)'
 cp -L /usr/lib64/libcairo.so.2 "$out/"
+# Copy every library cairo links against (ldd lines with a resolved absolute path), minus the skip list.
 ldd /usr/lib64/libcairo.so.2 | awk '$3 ~ /^\// {print $1, $3}' | while read -r name path; do
   [[ "$name" =~ $skip ]] || cp -L "$path" "$out/$name"
 done
