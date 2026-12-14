@@ -7,7 +7,7 @@ Hosted (Docker, Hugging Face Spaces, Render, Railway, a VPS):
 
 API
     GET  /api/health                                         -> {"ok": true, "modes": [...]}
-    POST /api/vectorize[?mode=auto|mono|lineart|layered]     body = image bytes
+    POST /api/vectorize[?mode=...&detail=high]              body = image bytes
          -> {"svg", "kind", "detected", "layers", "shapes", "colours", "sec", ...}   (see src/semantic/convert.py)
 
 Settings (environment variables)
@@ -33,17 +33,17 @@ from urllib.parse import parse_qs, urlparse
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 MAX_BYTES = 10 * 1024 * 1024
-MODES = ("auto", "mono", "lineart", "layered")
+MODES = ("auto", "mono", "lineart", "layered", "photo")
 ALLOWED = [o.strip().rstrip("/") for o in os.environ.get("ALLOWED_ORIGINS", "*").split(",") if o.strip()]
 SLOTS = threading.BoundedSemaphore(max(1, int(os.environ.get("MAX_JOBS", "2"))))
 QUEUE_WAIT = float(os.environ.get("QUEUE_WAIT", "30"))
 
 
-def vectorize(data: bytes, mode: str = "auto") -> dict:
+def vectorize(data: bytes, mode: str = "auto", detail: str = "normal") -> dict:
     """Convert one image and return the converter's result dict (unknown modes fall back to "auto")."""
     from src.semantic.convert import convert
 
-    return convert(data, mode if mode in MODES else "auto")
+    return convert(data, mode if mode in MODES else "auto", detail=detail)
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -75,7 +75,7 @@ class Handler(SimpleHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def _stream(self, data, mode):
+    def _stream(self, data, mode, detail="normal"):
         """Convert while answering with NDJSON.
 
         Progress lines are {"status", "t", "svg" (optional)}; the last line is {"result"} or {"error"}.
@@ -100,7 +100,7 @@ class Handler(SimpleHTTPRequestHandler):
 
         write_line({"status": "Received the image", "t": 0})
         try:
-            write_line({"result": convert(data, mode if mode in MODES else "auto", progress=progress)})
+            write_line({"result": convert(data, mode if mode in MODES else "auto", progress=progress, detail=detail)})
         except Exception as e:
             write_line({"error": f"Could not convert this image ({type(e).__name__}). Try a PNG or JPG."})
 
@@ -136,13 +136,14 @@ class Handler(SimpleHTTPRequestHandler):
         data = self.rfile.read(length)
         query = parse_qs(url.query)
         mode = query.get("mode", ["auto"])[0]
+        detail = "high" if query.get("detail", ["normal"])[0] == "high" else "normal"
         # Conversions are CPU heavy: run at most MAX_JOBS at once and let the rest wait for a slot.
         if not SLOTS.acquire(timeout=QUEUE_WAIT):
             return self._json(503, {"error": "The converter is busy. Try again in a moment."})
         try:
             if query.get("stream", ["0"])[0] == "1":
-                return self._stream(data, mode)
-            return self._json(200, vectorize(data, mode))
+                return self._stream(data, mode, detail)
+            return self._json(200, vectorize(data, mode, detail))
         except Exception as e:
             return self._json(400, {"error": f"Could not convert this image ({type(e).__name__}). Try a PNG or JPG."})
         finally:

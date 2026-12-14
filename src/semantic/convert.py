@@ -21,11 +21,15 @@ The conversion runs in these steps:
        mono     one ink on a plain page with few separate pieces (glyph icons, silhouettes, one-colour logos)
        lineart  one ink with many separate strokes (seals, sketches, engravings)
        layered  colour artwork (icons, emoji, badges, illustrations, photos)
+       photo    a photo or other detailed picture, when the photo models can run here (torch and transformers
+                installed, UNFLATTEN_PHOTO not "0"); chosen automatically for detailed pictures unless `fast` is set
      The caller can force a kind with `mode`; mono and lineart fall back to layered if the image is not two-tone.
   5. Build the SVG for that kind:
        mono     text is read and taken out of the picture, then the ink becomes one path, or one primitive when the
                 whole shape is a circle, rectangle or polygon (`mono_svg`).
        lineart  text is read and taken out, then the strokes are traced into outline groups (lineart.LineArtLayering).
+       photo    objects are found, named and ordered by depth, their hidden parts completed, and each is drawn
+                with a few smooth gradient shapes; textured objects become one motif repeated with <use> (photo).
        layered  with `fast` set, a detailed image (a photo, a very busy picture) is redrawn as a simple poster with
                 a small palette. Otherwise flat artwork is repainted with its real inks, its text is read and
                 erased, and designer_pro.DesignerPro builds the layers back to front as whole (amodal) shapes in
@@ -51,6 +55,7 @@ from __future__ import annotations
 
 import contextlib
 import io
+import logging
 import re
 import threading
 import time
@@ -63,7 +68,11 @@ TEST_SIDE, LINE_SIDE, WORK_SIDE = 256, 1024, 512
 PAINT_SIDE = 1024  # a cleaned picture is redrawn at least this large (smooth edges)
 PREP_SIDE = 1600  # the dirty-input check works on at most this size (mean shift is slow on huge files)
 FLAT_SIDE = 1024  # flat artwork (few inks) works finer: small text keeps its holes
+# detail="high": the layer generator works on a larger copy (small parts and thin lines survive, slower).
+HIGH_WORK_SIDE, HIGH_FLAT_SIDE = 1024, 1600
+PHOTO_SIDE, HIGH_PHOTO_SIDE = 768, 1280  # the photo route works at this long side (detail="normal" / "high")
 MONO_MAX_PIECES = 25  # two-tone with fewer separate pieces: a glyph / silhouette, one layer
+logger = logging.getLogger(__name__)
 _lock = threading.Lock()
 _gen = None
 
@@ -134,11 +143,11 @@ def _resize(im, side, max_up):
     return np.array(im.resize(size, Image.BICUBIC if scale > 1 else Image.LANCZOS))
 
 
-def prepare_colour(im, jpeg=False):
+def prepare_colour(im, jpeg=False, side=WORK_SIDE):
     """Prepare colour artwork for the layer generator.
 
     Lossy files get an edge-preserving denoise at their own size (against JPEG ringing). The long side is then scaled
-    to WORK_SIDE; small images are enlarged so thin text and small shapes have room.
+    to `side` (WORK_SIDE by default); small images are enlarged so thin text and small shapes have room.
     """
     import cv2
     from PIL import Image
@@ -146,7 +155,7 @@ def prepare_colour(im, jpeg=False):
     rgb = np.array(im)
     if jpeg:
         rgb = cv2.bilateralFilter(rgb, 7, 30, 5)
-    return _resize(Image.fromarray(rgb), WORK_SIDE, 4.0)
+    return _resize(Image.fromarray(rgb), side, 4.0)
 
 
 # ------------------------------------------------------------------ recognition
@@ -287,6 +296,90 @@ def place_on_page(svg, box, bg, W, H):
 MATTES = ((255, 255, 255), (0, 0, 0), (255, 0, 255), (0, 255, 0), (0, 128, 255))
 
 
+def is_transparent(alpha) -> bool:
+    """Whether an alpha channel really cuts the picture out.
+
+    True when the outer border is almost all clear (a cut-out on an empty page) or when clear pixels anywhere make
+    up a real share of the picture (holes inside a frame, a cut-out that touches the border).
+    """
+    border = np.concatenate([alpha[0], alpha[-1], alpha[:, 0], alpha[:, -1]])
+    return bool((border < 16).mean() > 0.9 or (alpha < 16).mean() > 0.02)
+
+
+SOFT_LEVELS = (0.25, 0.5, 0.75)  # opacity steps kept from a soft alpha channel (shadows, glows, glass)
+
+
+def has_soft_alpha(alpha, min_share=0.03) -> bool:
+    """Whether half-clear pixels (16 <= alpha < 240) are a real share of the artwork, not just edge smoothing."""
+    solid = alpha >= 16
+    return bool(solid.any() and (solid & (alpha < 240)).sum() >= min_share * solid.sum())
+
+
+def apply_soft_alpha(svg, alpha) -> str:
+    """Keep partial transparency (soft shadows, glows, glass) that the opaque shapes cannot express.
+
+    The shapes are built from the artwork's own colours, fully opaque. The alpha channel is redrawn as a few
+    grey-level shapes inside one <mask> on the whole drawing: each opacity step is a separate, editable path.
+    Call it only when has_soft_alpha() is true.
+    """
+    import cv2
+    from lxml import etree
+
+    root = etree.fromstring(svg.encode("utf-8"))
+    ns = root.tag[:-3] if root.tag.endswith("svg") else ""
+    view_box = [float(v) for v in (root.get("viewBox") or "").split()]
+    if len(view_box) != 4:
+        return svg
+    H, W = alpha.shape
+    sx, sy = view_box[2] / W, view_box[3] / H
+    smooth = cv2.GaussianBlur(alpha.astype(np.float32), (0, 0), 0.8)
+
+    def outline(mask):
+        contours, _ = cv2.findContours(mask.astype(np.uint8), cv2.RETR_CCOMP, cv2.CHAIN_APPROX_SIMPLE)
+        d = []
+        for c in contours:
+            if len(c) < 3 or cv2.contourArea(c) < 4:
+                continue
+            c = cv2.approxPolyDP(c, 0.7, True)[:, 0]
+            pts = " ".join(f"{view_box[0] + x * sx:.1f},{view_box[1] + y * sy:.1f}" for x, y in c)
+            d.append(f"M{pts}Z")
+        return "".join(d)
+
+    defs = root.find(ns + "defs")
+    if defs is None:
+        defs = etree.Element(ns + "defs")
+        root.insert(0, defs)
+    mask = etree.SubElement(
+        defs,
+        ns + "mask",
+        id="soft_alpha",
+        maskUnits="userSpaceOnUse",
+        x=str(view_box[0]),
+        y=str(view_box[1]),
+        width=str(view_box[2]),
+        height=str(view_box[3]),
+    )
+    # One band per opacity step (pixels nearest that step), white at the step's opacity: renderers that read a mask
+    # by luminance (browsers) and by alpha (cairo) agree, and the bands do not overlap, so steps never add up.
+    steps = [*SOFT_LEVELS, 1.0]
+    cuts = [0.0] + [255 * (a + b) / 2 for a, b in zip([0.0, *SOFT_LEVELS], steps)][1:] + [256.0]
+    cuts[0] = 255 * steps[0] / 2
+    for k, level in enumerate(steps):
+        band = (smooth >= cuts[k]) & (smooth < cuts[k + 1])
+        band = cv2.morphologyEx(band.astype(np.uint8), cv2.MORPH_CLOSE, np.ones((3, 3), np.uint8)).astype(bool)
+        d = outline(band)
+        if d:
+            path = etree.SubElement(mask, ns + "path", d=d, fill="#fff")
+            path.set("fill-opacity", f"{level:g}")
+            path.set("fill-rule", "evenodd")
+    group = etree.Element(ns + "g", id="soft_alpha_group", mask="url(#soft_alpha)")
+    group.set("data-role", "opacity")
+    for child in [c for c in root if c is not defs]:
+        group.append(child)
+    root.append(group)
+    return etree.tostring(root, encoding="unicode")
+
+
 def _matte(rgba) -> tuple:
     """Choose the colour a transparent picture is laid on before it is read.
 
@@ -414,7 +507,7 @@ def describe(svg) -> dict:
 
 
 # ------------------------------------------------------------------ entry point
-def _two_tone_text(rgb, tones, say):
+def _two_tone_text(rgb, tones, say, stages: dict | None = None):
     """Read the text in a one-ink picture.
 
     Returns (picture with the letters filled with the paper colour, (style, group) for the live text or None,
@@ -443,8 +536,27 @@ def _two_tone_text(rgb, tones, say):
         found = [line["text"] for line in lines]
         say("Text: " + " / ".join(found))
         return out, text_svg(lines, palette), found
-    except Exception:
+    except Exception as err:
+        if stages is not None:
+            stages["text"] = _failed(err)
         return rgb, None, []
+
+
+def photo_route_enabled() -> bool:
+    """Whether photos go to the photo route: its models can run here and UNFLATTEN_PHOTO is not "0"."""
+    import os
+
+    if os.environ.get("UNFLATTEN_PHOTO", "1") == "0":
+        return False
+    from .photo import available
+
+    return available()
+
+
+def _failed(err: Exception) -> str:
+    """Record a stage that raised: the conversion goes on without it, and the reason is logged and reported."""
+    logger.warning("stage failed: %r", err, exc_info=err)
+    return f"failed: {type(err).__name__}: {err}"
 
 
 def convert(
@@ -453,17 +565,19 @@ def convert(
     fast: bool = False,
     deadline: float | None = None,
     progress: Callable | None = None,
+    detail: str = "normal",
 ) -> dict:
     """Convert an image file to an editable, layered SVG (see the module docstring for the steps).
 
     Args:
         data: the bytes of an image file (PNG, JPEG, WebP, ...).
-        mode: "auto" to recognise the kind of image, or "mono", "lineart" or "layered" to force a route.
+        mode: "auto" to recognise the kind of image, or "mono", "lineart", "layered" or "photo" to force a route.
         fast: redraw photos and very busy images as a quicker, simpler poster.
         deadline: a time.time() value for hosts with a time limit. Once it passes, the remaining shapes are traced
             directly instead of fitted and checked, and the repeat-finding steps are skipped.
         progress: optional callable(text, svg) that receives status lines and partial pictures while the image is
             built. Errors raised by it are ignored.
+        detail: "normal", or "high" to work on a larger copy of the image (keeps small parts, takes longer).
 
     Returns:
         A dict with the SVG under "svg" and a report of what was found (listed in the module docstring).
@@ -482,9 +596,16 @@ def convert(
     jpeg = (im.format or "").upper() in ("JPEG", "JPG", "WEBP")
     rgba = im.convert("RGBA")
     alpha = np.asarray(rgba)[..., 3]
-    transparent = bool((np.concatenate([alpha[0], alpha[-1], alpha[:, 0], alpha[:, -1]]) < 16).mean() > 0.9)
+    transparent = is_transparent(alpha)
     matte = _matte(rgba) if transparent else (255, 255, 255)
-    if matte == (255, 255, 255):
+    soft = transparent and has_soft_alpha(alpha)
+    if soft:
+        # Soft shadows, glows, glass: drawn in their own (unblended) colour; apply_soft_alpha adds their opacity.
+        pixels = np.asarray(rgba)
+        im = Image.fromarray(
+            np.where(pixels[..., 3:] >= 16, pixels[..., :3], np.array(matte, np.uint8)).astype(np.uint8)
+        )
+    elif matte == (255, 255, 255):
         im = Image.alpha_composite(Image.new("RGBA", im.size, matte), rgba).convert("RGB")
     else:
         # No blending with a vivid matte: its mix with the edge (pink, between white and magenta) would be read as a
@@ -499,6 +620,8 @@ def convert(
     # A dirty upload (halos, JPEG blocks, grain, a blurry upscale; any file type) is redrawn with its real inks
     # before anything looks at it, so every later step sees clean flat colour.
     pre_map, pre = None, {"flat": False, "clean": False}
+    # What each optional stage did: "ok", "skipped: <why>" or "failed: <error>" (the SVG is still made without it).
+    stages: dict[str, str] = {}
     src_size = im.size  # the upload's own size (a cleaned picture is redrawn larger)
     try:
         from .flatten import paint, prepare_flat
@@ -510,12 +633,15 @@ def convert(
             scale = max(1.0, min(4.0, PAINT_SIDE / max(im.size)))
             size = (round(im.width * scale), round(im.height * scale))
             im, jpeg = Image.fromarray(paint(pre_map, size, aa=True)), False
-    except Exception:
+        stages["cleanup"] = "ok" if pre.get("clean") else "skipped: input already clean"
+    except Exception as err:
         pre_map, pre = None, {"flat": False, "clean": False}
+        stages["cleanup"] = _failed(err)
     small = _resize(im, TEST_SIDE, 1.0)
     with _lock, warnings.catch_warnings():
         warnings.simplefilter("ignore")
         t0 = time.time()
+        quality = "full"
         say("Looking at the image")
         flat = {"flat": False}
         text_parts, text_found = None, []
@@ -528,11 +654,27 @@ def convert(
                 kind, "Colour artwork: building layers back to front"
             )
         )
-        if kind in ("mono", "lineart"):
+        photo = None
+        wants_photo = mode == "auto" and kind == "layered" and info.get("style") == "detailed" and not fast
+        if kind == "photo" or (wants_photo and photo_route_enabled()):
+            # Photos: named objects in depth order, hidden parts completed, smooth gradient shapes (photo package).
+            try:
+                from .photo import build_photo
+
+                side = HIGH_PHOTO_SIDE if detail == "high" else PHOTO_SIDE
+                svg, photo = build_photo(_resize(im, side, 2.0), say=say)
+                kind = "photo"
+                stages["photo"] = "ok"
+            except Exception as err:
+                stages["photo"] = _failed(err)
+                kind = "layered"
+        if photo is not None:
+            pass
+        elif kind in ("mono", "lineart"):
             rgb = _resize(im, LINE_SIDE, 3.0)
             tones = _two_tone(rgb) or info["tones"]
             # One ink on a page: its words too become live text, taken out of the picture before it is traced.
-            rgb, text_parts, text_found = _two_tone_text(rgb, tones, say)
+            rgb, text_parts, text_found = _two_tone_text(rgb, tones, say, stages)
             if kind == "mono":
                 svg = mono_svg(rgb, tones)
             else:
@@ -545,8 +687,10 @@ def convert(
 
                     rgb = cv2.bilateralFilter(_resize(im, 4 * POSTER_SIDE, 1.0), 7, 30, 5)
                 svg = _poster_generator().generate(_resize(Image.fromarray(rgb), POSTER_SIDE, 4.0))["svg"]
+                quality = "poster"
             else:
-                rgb = prepare_colour(im, jpeg)
+                high = detail == "high"
+                rgb = prepare_colour(im, jpeg, HIGH_WORK_SIDE if high else WORK_SIDE)
                 # Flat artwork (logos, icons): repaint it with its few real inks first, halos and specks gone.
                 try:
                     from .flatten import paint
@@ -558,7 +702,10 @@ def convert(
                         ink_map, flat["flat"] = None, False
                     if ink_map is not None:
                         # Few inks draw fast: work finer, so small text keeps its holes (never above the input size).
-                        side = max(WORK_SIDE, min(FLAT_SIDE, max(src_size)))
+                        side = max(
+                            HIGH_WORK_SIDE if high else WORK_SIDE,
+                            min(HIGH_FLAT_SIDE if high else FLAT_SIDE, max(src_size)),
+                        )
                         scale = min(side / max(im.size), 4.0)
                         size = (max(8, round(im.width * scale)), max(8, round(im.height * scale)))
                         if size[0] > rgb.shape[1]:
@@ -586,16 +733,20 @@ def convert(
                                 text_parts = text_svg(lines, palette)
                                 text_found = [line["text"] for line in lines]
                                 say("Text: " + " / ".join(text_found))
-                        except Exception:
+                        except Exception as err:
                             text_parts = None
-                except Exception:
+                            stages["text"] = _failed(err)
+                except Exception as err:
                     flat = {"flat": False}
+                    stages["flat_inks"] = _failed(err)
                 gen = _generator()
                 gen.deadline, gen.progress = deadline, progress
                 try:
                     svg = gen.generate(rgb)["svg"]
                 finally:
                     gen.deadline = gen.progress = None
+                if deadline is not None and time.time() >= deadline:
+                    quality = "time-limited"  # some shapes were traced directly instead of fitted
         if text_parts:
             style, group = text_parts
             svg = svg.replace("</svg>", group + "</svg>")
@@ -609,14 +760,24 @@ def convert(
             from .repeats import rebuild_repeats
 
             say("Drawing repeated objects")
-            with contextlib.suppress(Exception):
+            try:
                 svg, repeats = rebuild_repeats(svg, np.array(im))
+                stages["repeats"] = "ok"
+            except Exception as err:
+                stages["repeats"] = _failed(err)
+        else:
+            stages["repeats"] = "skipped: " + ("not layered artwork" if kind != "layered" else "time limit reached")
         if kind != "mono" and (deadline is None or time.time() < deadline):
             from .tidy import reuse_motifs
 
             say("Finding repeated shapes")
-            with contextlib.suppress(Exception):
+            try:
                 svg, motifs = reuse_motifs(svg)
+                stages["motifs"] = "ok"
+            except Exception as err:
+                stages["motifs"] = _failed(err)
+        else:
+            stages["motifs"] = "skipped: " + ("one-colour image" if kind == "mono" else "time limit reached")
         from .tidy import compact_paths
 
         svg = compact_paths(svg)
@@ -631,6 +792,12 @@ def convert(
             )
         if transparent:
             svg = drop_page(svg, matte)
+            if soft:
+                try:
+                    svg = apply_soft_alpha(svg, alpha)
+                    stages["soft_alpha"] = "ok"
+                except Exception as err:
+                    stages["soft_alpha"] = _failed(err)
         svg = re.sub(r"<svg\b", f'<svg data-generator="progressive-layered-svg" data-kind="{kind}"', svg, count=1)
         seconds = time.time() - t0
     out = {
@@ -650,6 +817,10 @@ def convert(
         "inks": (flat.get("palette") if flat.get("flat") else None),
         "text": text_found,
         "cleaned": (pre.get("prep") if pre.get("clean") else None),
+        "quality": quality,
+        "detail": detail,
+        "stages": stages,
+        "photo": photo,
     }
     out.update(describe(svg))
     return out
@@ -663,11 +834,12 @@ def main():
     ap = argparse.ArgumentParser(description="Convert an image to an editable, layered SVG.")
     ap.add_argument("input")
     ap.add_argument("output")
-    ap.add_argument("--mode", default="auto", choices=["auto", "mono", "lineart", "layered"])
+    ap.add_argument("--mode", default="auto", choices=["auto", "mono", "lineart", "layered", "photo"])
+    ap.add_argument("--detail", default="normal", choices=["normal", "high"])
     ap.add_argument("--json", help="also write the stats (kind, layers, shapes, colours, seconds) to this file")
     args = ap.parse_args()
     with open(args.input, "rb") as f:
-        result = convert(f.read(), args.mode)
+        result = convert(f.read(), args.mode, detail=args.detail)
     with open(args.output, "w", encoding="utf-8") as f:
         f.write(result.pop("svg"))
     print(json.dumps(result))

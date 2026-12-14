@@ -1,0 +1,7 @@
+# Photo route (src/semantic/photo): named objects, depth order, completed hidden parts, smooth gradient shapes.
+# With these installed, photos and other detailed pictures go to the photo route automatically
+# (set UNFLATTEN_PHOTO=0 to turn it off). A GPU is used when there is one; a CPU works but is slower.
+# First use downloads about 3 GB of models from the Hugging Face Hub (depth, panoptic, SAM, CLIP).
+-r requirements.txt
+torch>=2.1
+transformers>=4.40,<4.50

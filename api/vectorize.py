@@ -26,10 +26,11 @@ class handler(BaseHTTPRequestHandler):
         data = self.rfile.read(length)
         query = parse_qs(urlparse(self.path).query)
         mode = query.get("mode", ["auto"])[0]
+        detail = "high" if query.get("detail", ["normal"])[0] == "high" else "normal"
         if query.get("stream", ["0"])[0] == "1":
-            return stream_vectorize(self, data, mode)
+            return stream_vectorize(self, data, mode, detail)
         try:
-            return send_json(self, 200, vectorize(data, mode))
+            return send_json(self, 200, vectorize(data, mode, detail))
         except Exception as e:
             sys.stderr.write(f"convert failed on a {len(data)} byte upload\n")  # never log the image itself
             traceback.print_exc()

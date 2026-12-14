@@ -57,7 +57,22 @@ python -m src.semantic.convert input.png output.svg
 python -m src.semantic.convert logo.png logo.svg --mode mono --json stats.json
 ```
 
-Modes: `auto` (default), `mono` (one path), `lineart` (stroke groups), `layered` (amodal colour layers).
+Modes: `auto` (default), `mono` (one path), `lineart` (stroke groups), `layered` (amodal colour layers),
+`photo` (objects in depth order). Add `--detail high` to work on a larger copy (keeps small parts, slower).
+
+### Photos
+
+```bash
+pip install -r requirements-photo.txt
+python -m src.semantic.convert photo.jpg photo.svg
+```
+
+With `torch` and `transformers` installed, photos are rebuilt as objects rather than traced as colour patches:
+a panoptic segmenter and SAM find and name the objects, a depth model and occlusion cues decide which lies over
+which, hidden parts are completed (an envelope under a card comes back as one rectangle, plank seams continue under
+objects), and each object is drawn with a few smooth gradient shapes. Textured objects such as a flower cluster
+become one motif repeated with `<use>`. Each object is a `<g data-role="object">` with its parts inside. A GPU is
+used when present. The first run downloads about 3 GB of models. Set `UNFLATTEN_PHOTO=0` to keep the older route.
 
 ### Python
 

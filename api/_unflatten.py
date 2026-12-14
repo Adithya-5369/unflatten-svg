@@ -24,7 +24,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-MODES = ["auto", "mono", "lineart", "layered"]
+MODES = ["auto", "mono", "lineart", "layered", "photo"]
 # Vercel refuses request bodies over 4.5 MB before they reach the function.
 MAX_BYTES = int(4.5 * 1024 * 1024)
 ALLOWED = [o.strip().rstrip("/") for o in os.environ.get("ALLOWED_ORIGINS", "*").split(",") if o.strip()]
@@ -102,7 +102,7 @@ _load_cairo()
 BUDGET = float(os.environ.get("UNFLATTEN_BUDGET", 200))
 
 
-def vectorize(data: bytes, mode: str = "auto") -> dict:
+def vectorize(data: bytes, mode: str = "auto", detail: str = "normal") -> dict:
     """Convert one image and return the converter's result dict.
 
     After BUDGET seconds the remaining shapes are traced directly instead of fitted and checked,
@@ -112,10 +112,10 @@ def vectorize(data: bytes, mode: str = "auto") -> dict:
 
     from src.semantic.convert import convert
 
-    return convert(data, mode if mode in MODES else "auto", deadline=time.time() + BUDGET)
+    return convert(data, mode if mode in MODES else "auto", deadline=time.time() + BUDGET, detail=detail)
 
 
-def stream_vectorize(h, data: bytes, mode: str = "auto"):
+def stream_vectorize(h, data: bytes, mode: str = "auto", detail: str = "normal"):
     """Run the same conversion as `vectorize`, answering with NDJSON while it runs.
 
     `h` is the request handler. Each progress line is {"status": text, "t": seconds, "svg": partial
@@ -169,7 +169,9 @@ def stream_vectorize(h, data: bytes, mode: str = "auto"):
     threading.Thread(target=heartbeat, daemon=True).start()
     write_line({"status": "Received the image", "t": 0})
     try:
-        result = convert(data, mode if mode in MODES else "auto", deadline=time.time() + BUDGET, progress=progress)
+        result = convert(
+            data, mode if mode in MODES else "auto", deadline=time.time() + BUDGET, progress=progress, detail=detail
+        )
         stop.set()
         write_line({"result": result})
     except Exception as e:
