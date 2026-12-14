@@ -516,7 +516,7 @@ def _learned_regular(ctx, must, forbid):
             return []
         ys, xs = np.nonzero(must)
         # only the covering pixels near the shape may hide part of it
-        pad = int(0.6 * max(xs.ptp(), ys.ptp())) + 2
+        pad = int(0.6 * max(np.ptp(xs), np.ptp(ys))) + 2
         window = np.zeros_like(must)
         window[max(0, ys.min() - pad) : ys.max() + pad, max(0, xs.min() - pad) : xs.max() + pad] = True
         fit = fit_regular(must, n, star, ignore=free & window)

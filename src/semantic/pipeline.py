@@ -370,7 +370,7 @@ class SemanticLayeredGenerator:
                 render_svg(
                     f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {img_w} {img_h}" '
                     f'width="{img_w}" height="{img_h}">{nested}</svg>',
-                    img_h,
+                    img_w,
                 )
                 < 250
             ).any(-1)

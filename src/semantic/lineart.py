@@ -400,7 +400,8 @@ class LineArtLayering:
         after each group is added, for a progressive build).
         """
         H, W = rgb.shape[:2]
-        tones = tones or detect_lineart(rgb, min_components=1)
+        if tones is None:
+            tones = detect_lineart(rgb, min_components=1)
         paper, ink_rgb = tones
         ink = _ink_mask(
             rgb,

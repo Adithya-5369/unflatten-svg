@@ -527,6 +527,7 @@ def rebuild_repeats(svg: str, rgb: np.ndarray, budget_de: float = 2.0) -> tuple[
         k = template["k"]
         name = {0: "dot", 5: "blossom", 6: "flower", 4: "flower", 3: "trefoil"}.get(k, "star" if k >= 7 else "flower")
         tid = f"{name}_{fi + 1}" if any(name in g for g in groups) else name
+        groups.append(tid)
         # The template is drawn in viewBox units, centred at the origin, with a unit inner radius at scale 1.
         unit = 4.0  # template drawn at radius ~4 (readable numbers), copies scale it
         if template.get("assumed"):

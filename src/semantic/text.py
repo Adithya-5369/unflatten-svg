@@ -154,6 +154,7 @@ def _holes(mask: np.ndarray) -> int:
     return int(sum(1 for j in range(2, n) if stats[j, 4] >= 3))
 
 
+@functools.lru_cache(maxsize=4)
 def _bank(fonts, chars: str, cap: int):
     """Render all letters of all fonts on one grid.
 
