@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Studio · unflatten.svg</title>
+<meta name="description" content="Turn an image into an editable, layered SVG. Inspect, edit and export every layer.">
+<meta name="theme-color" content="#f4f6f9">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231f5eff' stroke-width='2' stroke-linejoin='round'%3E%3Cpath d='M3 15l9 5 9-5'/%3E%3Cpath d='M3 9.5l9 5 9-5L12 4.5z'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="studio.css">
+</head>
+<body>
+<div class="app" id="app" data-view="svg" data-bg="checker" data-tool="select" data-empty="true">
+
+  <!-- ============ top bar ============ -->
+  <header class="top">
+    <a class="brand" href="./" title="Back to the home page">
+      <svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 15l9 5 9-5"/><path d="M3 9.5l9 5 9-5L12 4.5z"/></svg>
+      <span class="wordmark">unflatten<b>.svg</b></span>
+      <span class="crumb">Studio</span>
+    </a>
+    <div class="file" id="file-label" title="">No image yet</div>
+    <div class="top-actions">
+      <button class="tb" id="open-btn" title="Open an image or SVG (O)"><svg viewBox="0 0 24 24"><path d="M4 7a2 2 0 012-2h4l2 2h6a2 2 0 012 2v8a2 2 0 01-2 2H6a2 2 0 01-2-2z"/></svg><span>Open</span></button>
+      <span class="sep"></span>
+      <button class="tb icon" id="undo-btn" title="Undo (Ctrl+Z)" disabled><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 010 10h-3"/></svg></button>
+      <button class="tb icon" id="redo-btn" title="Redo (Ctrl+Shift+Z)" disabled><svg viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H9a5 5 0 000 10h3"/></svg></button>
+      <span class="sep"></span>
+      <span class="status-chip" id="status-chip" data-state="idle" role="status" aria-live="polite">Ready</span>
+      <div class="menu-wrap">
+        <button class="tb primary" id="export-btn" aria-haspopup="menu" aria-expanded="false" disabled><svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 19h14"/></svg><span>Export</span></button>
+        <div class="menu" id="export-menu" role="menu" hidden>
+          <button role="menuitem" data-export="svg"><b>SVG, editable</b><small>Layers, names and data attributes kept</small></button>
+          <button role="menuitem" data-export="svg-min"><b>SVG, optimized</b><small>Smaller file for the web, same picture</small></button>
+          <button role="menuitem" data-export="layer"><b>Selected layer</b><small>One layer as its own SVG</small></button>
+          <button role="menuitem" data-export="layers-zip"><b>Every layer (ZIP)</b><small>One SVG per top-level layer</small></button>
+          <button role="menuitem" data-export="png"><b>PNG</b><small>At 2× the image size</small></button>
+          <button role="menuitem" data-export="json"><b>Layer data (JSON)</b><small>Names, kinds, boxes and conversion report</small></button>
+          <button role="menuitem" data-export="copy"><b>Copy SVG code</b><small>To the clipboard</small></button>
+        </div>
+      </div>
+      <div class="menu-wrap">
+        <button class="tb icon" id="settings-btn" title="Settings" aria-haspopup="menu" aria-expanded="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 01-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 010-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 014 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 010 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg></button>
+        <div class="menu settings" id="settings-menu" role="menu" hidden>
+          <label class="check"><input type="checkbox" id="opt-notify"> Notify me when a long conversion finishes</label>
+          <label class="check"><input type="checkbox" id="opt-hidden" checked> Mark completed hidden parts in the layer list</label>
+          <button id="clear-workspace" class="danger-link">Clear this workspace</button>
+          <p class="fine" id="server-note"></p>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ============ tool rail ============ -->
+  <nav class="rail" aria-label="Tools">
+    <button class="tool" data-tool="select" title="Select and move (V)" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M5 3l14 8-6 1.5L10 19z"/></svg></button>
+    <button class="tool" data-tool="pan" title="Pan (H, or hold Space)" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M8 13V5.5a1.5 1.5 0 013 0V12m0-1V4.5a1.5 1.5 0 013 0V12m0-.5V6.5a1.5 1.5 0 013 0V15a6 6 0 01-6 6h-1a6 6 0 01-5-2.7L4 14.5a1.6 1.6 0 012.6-1.8L8 14"/></svg></button>
+    <button class="tool" data-tool="crop" title="Crop the image before converting (C)" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M6 2v14a2 2 0 002 2h14M2 6h14a2 2 0 012 2v14"/></svg></button>
+    <span class="rail-sep"></span>
+    <button class="tool" id="zoom-in" title="Zoom in (+)"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3M11 8v6M8 11h6"/></svg></button>
+    <button class="tool" id="zoom-out" title="Zoom out (−)"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3M8 11h6"/></svg></button>
+    <button class="tool" id="zoom-fit" title="Fit to screen (Shift+1)"><svg viewBox="0 0 24 24"><path d="M4 9V5a1 1 0 011-1h4M15 4h4a1 1 0 011 1v4M20 15v4a1 1 0 01-1 1h-4M9 20H5a1 1 0 01-1-1v-4"/></svg></button>
+    <button class="tool txt" id="zoom-100" title="Actual size (Ctrl+1)">1:1</button>
+    <span class="rail-sep"></span>
+    <button class="tool" id="bg-btn" title="Canvas background: checkerboard, white or dark (B)"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 12h16M12 4v16" opacity=".5"/><path d="M4 4h8v8H4zM12 12h8v8h-8z" fill="currentColor" stroke="none" opacity=".35"/></svg></button>
+    <button class="tool" id="full-btn" title="Full screen (F)"><svg viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 00-2 2v3M16 3h3a2 2 0 012 2v3M21 16v3a2 2 0 01-2 2h-3M3 16v3a2 2 0 002 2h3"/></svg></button>
+    <button class="tool mobile-only" id="panel-btn" title="Layers and settings"><svg viewBox="0 0 24 24"><path d="M3 15l9 5 9-5"/><path d="M3 9.5l9 5 9-5L12 4.5z"/></svg></button>
+  </nav>
+
+  <!-- ============ canvas ============ -->
+  <main class="work" id="work">
+    <div class="viewbar">
+      <div class="seg" role="radiogroup" aria-label="View">
+        <button data-view="original" role="radio">Original</button>
+        <button data-view="svg" role="radio">SVG</button>
+        <button data-view="split" role="radio">Side by side</button>
+        <button data-view="slider" role="radio">Slider</button>
+        <button data-view="overlay" role="radio">Overlay</button>
+      </div>
+      <label class="overlay-amount" id="overlay-amount">SVG opacity <input type="range" id="overlay-range" min="0" max="100" value="50"></label>
+      <label class="check small"><input type="checkbox" id="show-hidden"> Show completed hidden parts</label>
+    </div>
+
+    <div class="canvas" id="canvas" tabindex="0" aria-label="Canvas">
+      <div class="pane" id="pane-a"><div class="stage" id="stage-a"></div><span class="pane-tag">Original</span></div>
+      <div class="pane" id="pane-b"><div class="stage" id="stage-b"></div><span class="pane-tag">SVG</span></div>
+      <div class="slider-handle" id="slider-handle" role="slider" aria-label="Compare" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" tabindex="0"><span></span></div>
+      <div class="crop-bar" id="crop-bar" hidden>
+        <span>Drag on the image to choose the part to convert.</span>
+        <button class="tb" id="crop-reset">Whole image</button>
+        <button class="tb primary" id="crop-apply" disabled>Crop</button>
+      </div>
+
+      <!-- empty state: the input experience -->
+      <section class="intake" id="intake" aria-label="Choose an image">
+        <div class="intake-drop" id="intake-drop">
+          <svg class="intake-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3"/></svg>
+          <h1>Drop an image to start</h1>
+          <p>or <button class="linkish" id="browse-btn">browse your files</button>, or paste one with <kbd>Ctrl</kbd> <kbd>V</kbd></p>
+          <p class="fine">PNG, JPG, WebP, GIF or BMP up to 25 MB (big photos are scaled down first). SVG files open for editing.</p>
+          <p class="intake-error" id="intake-error" role="alert" hidden></p>
+        </div>
+        <div class="intake-examples">
+          <h2>Or start from an example</h2>
+          <div class="ex-row" id="ex-row"></div>
+        </div>
+      </section>
+      <div class="drop-veil" id="drop-veil" hidden><span>Drop to open</span></div>
+    </div>
+  </main>
+
+  <!-- ============ right panel ============ -->
+  <aside class="side" id="side" aria-label="Convert, layers and properties">
+    <button class="side-close mobile-only" id="side-close" aria-label="Close panel">×</button>
+
+    <section class="card" id="convert-card">
+      <header class="card-h"><h2>Convert</h2><span class="muted" id="input-meta"></span></header>
+      <div class="modes" role="radiogroup" aria-label="Kind of output">
+        <label><input type="radio" name="mode" value="auto" checked><span><b>Auto</b><small>Picks the best route for this image</small></span></label>
+        <label><input type="radio" name="mode" value="mono"><span><b>One colour</b><small>Logos, glyphs, single-ink art</small></span></label>
+        <label><input type="radio" name="mode" value="layered"><span><b>Layers</b><small>Colour art, icons, illustrations</small></span></label>
+        <label><input type="radio" name="mode" value="lineart"><span><b>Line art</b><small>Outlines and drawings with ink lines</small></span></label>
+      </div>
+      <p class="mode-help" id="mode-help">Picks the best route for this image</p>
+      <details class="adv">
+        <summary>Advanced</summary>
+        <label class="check"><input type="checkbox" id="opt-detail"> High detail <small>keeps small parts, takes longer</small></label>
+        <label class="check"><input type="checkbox" id="opt-photo"> Photo route <small>objects and depth; needs the photo models on the server</small></label>
+      </details>
+      <div class="convert-actions">
+        <button class="btn primary" id="convert-btn" disabled>Convert</button>
+        <button class="btn" id="cancel-btn" hidden>Cancel</button>
+        <button class="btn ghost" id="retry-btn" hidden>Try again</button>
+      </div>
+      <div class="progress" id="progress" hidden>
+        <div class="bar indeterminate" id="bar"><i></i></div>
+        <p class="stage-line"><span id="stage-text">Uploading</span> · <span id="elapsed">0 s</span></p>
+        <details class="log"><summary>Steps so far</summary><ol id="log-list"></ol></details>
+      </div>
+      <p class="error-line" id="error-line" role="alert" hidden></p>
+      <dl class="report" id="report" hidden></dl>
+    </section>
+
+    <section class="card grow" id="layers-card">
+      <header class="card-h">
+        <h2>Layers</h2>
+        <span class="muted" id="layer-count"></span>
+        <div class="card-tools">
+          <button class="mini" id="expand-all" title="Expand all groups">Expand</button>
+          <button class="mini" id="show-all" title="Show every layer">Show all</button>
+        </div>
+      </header>
+      <ul class="layers" id="layers" role="tree" aria-label="Layers"></ul>
+      <p class="muted pad" id="layers-empty">Layers appear here after converting.</p>
+    </section>
+
+    <section class="card" id="inspect-card" hidden>
+      <header class="card-h"><h2 id="inspect-title">Layer</h2>
+        <div class="card-tools">
+          <button class="mini" id="dup-btn" title="Duplicate (Ctrl+D)">Duplicate</button>
+          <button class="mini danger" id="del-btn" title="Delete (Del)">Delete</button>
+        </div>
+      </header>
+      <div class="tabs" role="tablist">
+        <button role="tab" data-tab="props" aria-selected="true">Properties</button>
+        <button role="tab" data-tab="code" aria-selected="false">Markup</button>
+      </div>
+      <div class="tab" data-tab="props">
+        <div class="grid2">
+          <label>Fill <span class="colour"><input type="color" id="p-fill"><input type="text" id="p-fill-t" spellcheck="false"></span></label>
+          <label>Stroke <span class="colour"><input type="color" id="p-stroke"><input type="text" id="p-stroke-t" spellcheck="false"></span></label>
+          <label>Stroke width <input type="number" id="p-sw" min="0" step="0.5"></label>
+          <label>Opacity <input type="range" id="p-op" min="0" max="100"></label>
+          <label>Move X <input type="number" id="p-x" step="1"></label>
+          <label>Move Y <input type="number" id="p-y" step="1"></label>
+          <label>Scale % <input type="number" id="p-s" min="1" step="5"></label>
+          <label>Rotate ° <input type="number" id="p-r" step="5"></label>
+        </div>
+        <p class="fine" id="p-note"></p>
+        <div class="row-btns">
+          <button class="mini" id="reset-transform">Reset move/scale/rotate</button>
+          <button class="mini" id="revert-btn" title="Back to the converter's output">Revert all edits</button>
+        </div>
+      </div>
+      <div class="tab" data-tab="code" hidden>
+        <pre class="code" id="code-view"></pre>
+        <button class="mini" id="copy-code">Copy markup</button>
+      </div>
+    </section>
+  </aside>
+
+  <!-- ============ status bar ============ -->
+  <footer class="statusbar" id="statusbar">
+    <span id="sb-zoom">100%</span>
+    <span id="sb-cursor">–</span>
+    <span id="sb-size">–</span>
+    <span id="sb-elements">–</span>
+    <span id="sb-bytes">–</span>
+    <span id="sb-sel" class="grow"></span>
+    <span id="sb-net" class="net" hidden></span>
+  </footer>
+
+  <input type="file" id="file-input" accept="image/png,image/jpeg,image/webp,image/gif,image/bmp,image/svg+xml,.svg" hidden>
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+</div>
+
+<script src="config.js"></script>
+<script src="cases.js"></script>
+<script src="jobs-client.js"></script>
+<script src="svg-tools.js"></script>
+<script src="studio.js"></script>
+</body>
+</html>

@@ -9,6 +9,10 @@ Raster image to editable, layered SVG on a CPU. Site: https://unflatten-svg.verc
 - `website/`: static site, vanilla JS, no build step, no dependencies.
   - `index.html`/`app.js`/`style.css`: landing page. `extras.js`: extra sections.
   - `jobs-client.js`: conversion client (job API or NDJSON stream fallback, IndexedDB recovery).
+  - `studio.html`/`studio.js`/`studio.css`: the editor (canvas views, layer tree, inspector, history, export).
+    Its workspace is in IndexedDB `unflatten-studio`. `?example=<case id>` opens a precomputed example.
+  - `svg-tools.js`: sanitize untrusted SVG (allowlist), id scoping (`ufs-` prefix on the page, removed on
+    export), optimize, single-layer SVG, PNG, ZIP writer.
   - `cases.js` + `cases/`: precomputed examples, written by `website/build_cases.py`.
   - `serve.py`: local, Docker and Hugging Face server (static files, `/api/vectorize`, `/api/jobs`).
 - `api/`: Vercel Python functions (`vectorize.py` streams; there is no durable job API on Vercel).

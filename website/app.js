@@ -383,6 +383,27 @@
     if (download.href.startsWith("blob:")) URL.revokeObjectURL(download.href);
     download.href = URL.createObjectURL(new Blob([text], { type: "image/svg+xml" }));
     download.download = `${viewer.example.id}.svg`;
+    $("#open-studio").href = viewer.example.level === "upload" ? "studio.html" : `studio.html?example=${encodeURIComponent(viewer.example.id)}`;
+  }
+
+  // An uploaded result goes to the studio through IndexedDB (the record the studio restores on load).
+  async function openUploadInStudio(example) {
+    try {
+      const input = await (await fetch(example.input)).blob();
+      await new Promise((resolve, reject) => {
+        const open = indexedDB.open("unflatten-studio", 1);
+        open.onupgradeneeded = () => open.result.createObjectStore("ws");
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const tx = open.result.transaction("ws", "readwrite");
+          tx.objectStore("ws").put({ name: `${example.title}.png`, input, originalInput: input, svg: example.ours_svg, original: example.ours_svg,
+            result: example.meta, view: "svg", bg: "checker", mode: "auto", savedAt: Date.now() }, "current");
+          tx.oncomplete = resolve;
+          tx.onerror = () => reject(tx.error);
+        };
+      });
+    } catch (e) { /* the studio still opens, empty */ }
+    location.href = "studio.html";
   }
 
   const EYE_ON = `<svg viewBox="0 0 16 16"><path d="M1 8s2.5-5 7-5 7 5 7 5-2.5 5-7 5-7-5-7-5z"/><circle cx="8" cy="8" r="2"/></svg>`;
@@ -492,6 +513,11 @@
     $("#t-build").addEventListener("click", replayBuild);
     $("#wipe").addEventListener("input", e => artboard.style.setProperty("--wipe", `${e.target.value}%`));
     $("#copy-svg").addEventListener("click", e => copyToClipboard(e.currentTarget, viewer.example.ours_svg));
+    $("#open-studio").addEventListener("click", e => {
+      if (viewer.example.level !== "upload") return;
+      e.preventDefault();
+      openUploadInStudio(viewer.example);
+    });
     // code tabs, with arrow-key navigation between them
     const tabs = $$('.tabs [role="tab"]');
     const showTab = tab => tabs.forEach(other => {
