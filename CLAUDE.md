@@ -1,0 +1,28 @@
+# unflatten.svg: notes for contributors and coding agents
+
+Raster image to editable, layered SVG on a CPU. Site: https://unflatten-svg.vercel.app (also GitHub Pages).
+
+## Layout
+- `src/semantic/convert.py`: converter entry point `convert(data, mode, fast, deadline, progress, detail)`.
+  Routes: mono, lineart, layered, photo (`src/semantic/photo/`). Do not rewrite the engine for UI work.
+- `src/service/jobs.py`: durable job queue (SQLite plus worker threads). Contract: `docs/jobs.md`.
+- `website/`: static site, vanilla JS, no build step, no dependencies.
+  - `index.html`/`app.js`/`style.css`: landing page. `extras.js`: extra sections.
+  - `jobs-client.js`: conversion client (job API or NDJSON stream fallback, IndexedDB recovery).
+  - `cases.js` + `cases/`: precomputed examples, written by `website/build_cases.py`.
+  - `serve.py`: local, Docker and Hugging Face server (static files, `/api/vectorize`, `/api/jobs`).
+- `api/`: Vercel Python functions (`vectorize.py` streams; there is no durable job API on Vercel).
+- `deploy/`: hosting guide, Vercel build script, Hugging Face Space builder.
+
+## Run and check
+- `venv/Scripts/python.exe website/serve.py --port 8765` (add `--no-jobs` to test the Vercel-style stream path).
+- Lint: `python -m ruff check src website/serve.py api`.
+
+## Rules
+- Free, open-source tools only. No paid services, no keep-alive pings.
+- Vercel installs dependencies from `requirements.txt` only because `pyproject.toml` is listed in `.vercelignore`.
+  Keep it there. Keep heavy dependencies out of `requirements.txt` (Vercel limit is 500 MB).
+- The UI shows only real progress (converter status lines, "layer i of n"). Never show invented percentages.
+- Example outputs must come from this engine. Never show another project's output or copyrighted art as ours.
+- The landing page design is fixed: no pills, no eyebrow labels, no CTA band.
+- Commits: author Adithya-5369 with the GitHub noreply email. No co-author or tool attribution lines.

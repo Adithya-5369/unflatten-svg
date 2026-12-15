@@ -25,6 +25,12 @@ Open http://localhost:7860. The page and the API come from the same container, s
 
    Use a Hugging Face access token with write access as the password when git asks.
 3. The Space builds in a few minutes and is served at `https://<user>-<space>.hf.space`.
+4. In the Space settings, set `ALLOWED_ORIGINS` to the sites whose pages call it, for example
+   `https://unflatten-svg.vercel.app,https://adithya-5369.github.io`.
+
+The Space runs the durable job API (`/api/jobs`, see `docs/jobs.md`): a conversion keeps running when the visitor
+reloads the page, switches tabs or loses the network, and the page picks it up again. A free Space sleeps after
+two days without visitors; the first request after that waits for it to start. Nothing pings it to keep it awake.
 
 **Vercel (the whole site, page and converter)**
 
@@ -75,5 +81,10 @@ Set these as environment variables (on Hugging Face: Space settings, Variables):
 | `MAX_JOBS` | `2` | conversions running at the same time; more requests wait |
 | `QUEUE_WAIT` | `30` | seconds a request waits for a free slot before it gets "busy, try again" |
 | `PORT` | `7860` in Docker | port to listen on |
+| `JOBS_DB` | `/data/...` or temp folder | SQLite file holding jobs |
+| `JOB_TTL` | `3600` | seconds a finished job and its result are kept |
+| `MAX_QUEUE` | `20` | jobs waiting or running before new uploads get "busy, try again" |
+| `JOB_BUDGET` | `240` | seconds of careful fitting per job before the rest is traced directly |
 
-Uploads are converted in memory and never written to disk. The limit is one image up to 10 MB per request.
+`/api/vectorize` converts in memory and writes nothing to disk. `/api/jobs` stores the image in the SQLite job table
+until the job completes (then deletes it) and keeps the result for `JOB_TTL`. The limit is one image up to 10 MB.
