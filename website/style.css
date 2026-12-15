@@ -420,3 +420,9 @@ main > section, .foot { max-width: var(--max); margin: 0 auto; padding-left: var
 .detects { padding-top: 96px; }
 .detects h2 { font-size: clamp(28px, 3.6vw, 44px); }
 .hero .window { margin-top: 44px; }
+/* no known end yet: a moving stripe instead of an invented percentage */
+.drop-bar.indeterminate i { width: 30% !important; animation: drop-slide 1.3s ease-in-out infinite; }
+@keyframes drop-slide { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
+@media (prefers-reduced-motion: reduce) { .drop-bar.indeterminate i { animation: none; width: 100% !important; opacity: .45; } }
+.drop-cancel { margin-top: 10px; padding: 6px 14px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: inherit; font: inherit; font-size: 14px; cursor: pointer; }
+.drop-cancel:hover { border-color: #e5484d; color: #c62a2f; }

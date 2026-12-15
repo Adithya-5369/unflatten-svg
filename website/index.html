@@ -157,6 +157,7 @@
         <span class="drop-title" id="drop-title">Drop an image or choose one</span>
         <span class="drop-sub" id="drop-sub" aria-live="polite">PNG, JPG or WebP. Big photos are scaled down first.</span>
         <span class="drop-bar" aria-hidden="true"><i id="drop-bar"></i></span>
+        <button type="button" class="drop-cancel" id="drop-cancel" hidden>Cancel</button>
         <span class="drop-hint" id="drop-hint"></span>
       </label>
       <div class="modes" role="radiogroup" aria-label="Output" id="modes">
@@ -361,6 +362,7 @@ curl -X POST --data-binary @icon.png "localhost:8000/api/vectorize?mode=auto"</c
 
 <script src="config.js"></script>
 <script src="cases.js"></script>
+<script src="jobs-client.js"></script>
 <script src="app.js"></script>
 <script src="extras.js"></script>
 </body>

@@ -548,8 +548,8 @@
       if (state !== "busy") { $("#drop-bar").style.width = "0"; }
     }
     const setProgressText = text => { $("#drop-sub").textContent = text; };
-    let online = false;
-    try { online = (API_BASE || location.protocol.startsWith("http")) && (await fetch(api("health"), { cache: "no-store" })).ok; } catch (e) { online = false; }
+    const client = window.UnflattenJobs.create({ base: API_BASE });
+    const online = Boolean((API_BASE || location.protocol.startsWith("http")) && await client.health());
     if (!online) {
       drop.classList.add("disabled");
       input.disabled = true;
@@ -579,93 +579,78 @@
       } catch (e) { return file; }
     }
 
-    // The converter answers line by line: {"status", "t", "svg"?} while it works, then {"result"} or {"error"}.
-    // Status lines move the progress bar and partial SVGs replace the preview; resolves with the result.
-    async function readStream(response, startedAt) {
-      const live = $("#drop-live"), liveImage = $("img", live), bar = $("#drop-bar");
-      bar.style.width = "4%";
-      let lastStatus = "Starting", previewUrl = null;
-      const elapsedSeconds = () => Math.round((Date.now() - startedAt) / 1000);
-      const showStatus = () => { setProgressText(`${lastStatus} · ${elapsedSeconds()} s`); };
-      const ticker = setInterval(showStatus, 1000);
-      const contentType = response.headers.get("Content-Type") || "";
-      try {
-        if (!contentType.includes("ndjson") || !response.body) return await response.json();  // a server that answers with one JSON object
-        const reader = response.body.getReader(), decoder = new TextDecoder();
-        let buffer = "";
-        for (;;) {
-          let chunk;
-          try { chunk = await reader.read(); }
-          catch (e) { throw new Error(`The connection dropped after ${elapsedSeconds()} s, at: ${lastStatus}. Check your connection and try again.`); }
-          const { value, done } = chunk;
-          if (done) break;
-          buffer += decoder.decode(value, { stream: true });
-          let newline;
-          while ((newline = buffer.indexOf("\n")) >= 0) {
-            const lineText = buffer.slice(0, newline).trim();
-            buffer = buffer.slice(newline + 1);
-            if (!lineText) continue;
-            const message = JSON.parse(lineText);
-            if (message.error) throw new Error(message.error);
-            if (message.result) return message.result;
-            if (message.status) {
-              lastStatus = message.status;
-              showStatus();
-              const layerProgress = /layer (\d+) of (\d+)/.exec(message.status);
-              if (layerProgress) bar.style.width = `${Math.max(8, Math.round(100 * layerProgress[1] / layerProgress[2]))}%`;
-              else if (/shape (\d+) of (\d+)/.test(message.status)) bar.style.width = "30%";
-              else if (/grouping/.test(message.status)) bar.style.width = "15%";
-            }
-            if (message.svg) {
-              if (previewUrl) URL.revokeObjectURL(previewUrl);
-              previewUrl = URL.createObjectURL(new Blob([message.svg], { type: "image/svg+xml" }));
-              liveImage.src = previewUrl;
-            }
+    // Shows one update from the job client: the converter's real status line, elapsed time, the SVG so far.
+    // The bar only fills when the converter reports "layer i of n"; otherwise it is an indeterminate stripe.
+    function progressView() {
+      const live = $("#drop-live"), liveImage = $("img", live), bar = $("#drop-bar"), track = bar.parentElement;
+      let previewUrl = null, lastPreview = null, elapsed = 0, base = Date.now(), text = "Uploading";
+      const show = () => setProgressText(`${text} · ${Math.round(elapsed + (Date.now() - base) / 1000)} s`);
+      const ticker = setInterval(show, 1000);
+      track.classList.add("indeterminate");
+      const PHASE_TEXT = { uploading: "Uploading", queued: "Waiting in the queue", reconnecting: "Reconnecting", offline: "You are offline. Waiting for the connection", resubmitting: "Sending the image again" };
+      return {
+        update(u) {
+          if (u.phase === "processing") {
+            text = u.stage || "Working";
+            if (typeof u.elapsed === "number") { elapsed = u.elapsed; base = Date.now(); }
+          } else if (PHASE_TEXT[u.phase]) {
+            text = u.note && u.phase !== "uploading" ? u.note : PHASE_TEXT[u.phase];
+            if (u.phase === "queued" && u.position > 0) text = `Waiting in the queue (${u.position} ahead)`;
           }
-        }
-        throw new Error("The connection closed before the SVG was finished. Try again, or try a smaller image.");
-      } finally {
-        clearInterval(ticker);
-        if (previewUrl) URL.revokeObjectURL(previewUrl);
-      }
+          const layers = /layer (\d+) of (\d+)/.exec(u.stage || "");
+          track.classList.toggle("indeterminate", !layers);
+          bar.style.width = layers ? `${Math.round(100 * layers[1] / layers[2])}%` : "";
+          if (u.preview && u.preview !== lastPreview) {
+            lastPreview = u.preview;
+            if (previewUrl) URL.revokeObjectURL(previewUrl);
+            previewUrl = URL.createObjectURL(new Blob([u.preview], { type: "image/svg+xml" }));
+            liveImage.src = previewUrl;
+          }
+          show();
+        },
+        done() { clearInterval(ticker); track.classList.remove("indeterminate"); if (previewUrl) URL.revokeObjectURL(previewUrl); },
+      };
     }
 
-    // Convert one file and add the result to the examples as "Your image".
-    async function convertFile(file) {
-      const again = "Drop another image here or click to choose one.";
-      if (!file || !file.type.startsWith("image/")) { setState("error", "That file is not an image", "Choose a PNG, JPG or WebP.", again); return; }
-      if (file.size > 25 * 1024 * 1024) { setState("error", "That image is too big", "It is over 25 MB. Choose a smaller one.", again); return; }
-      const mode = (document.querySelector('input[name="mode"]:checked') || {}).value || "auto";
-      const startedAt = Date.now(), live = $("#drop-live"), preview = URL.createObjectURL(file);
+    function addResult(name, inputUrl, result) {
+      const id = `upload_${Date.now()}`;
+      CASES.unshift({ id, title: name.replace(/\.[^.]+$/, "").slice(0, 28), level: "upload", kind: result.kind, input: inputUrl, ours_svg: result.svg,
+        meta: { kind: result.kind, layers: result.layers, shapes: result.shapes, colours: result.colours, sec: result.sec } });
+      $$(".filters button").forEach(button => button.setAttribute("aria-pressed", String(button.dataset.level === "all")));
+      renderThumbs();
+      select(id);
+    }
+
+    const again = "Drop another image here or click to choose one.";
+    // Runs one conversion (new, or resumed after a reload) and shows it in the drop box.
+    async function runConversion(name, blob, start) {
+      const live = $("#drop-live"), preview = URL.createObjectURL(blob);
       $("img", live).src = preview;  // the upload itself, until the first partial SVG arrives
       live.hidden = false;
-      setState("busy", `Converting ${file.name}`, "Uploading", "Icons take a few seconds, detailed images and photos up to four minutes.");
+      const durable = Boolean((await client.health() || {}).jobs);
+      setState("busy", `Converting ${name}`, "Uploading", "Icons take a few seconds, detailed images and photos up to four minutes." +
+        (durable ? " You can leave or reload this page; the job keeps running." : " Keep this page open until it finishes."));
       drop.classList.add("busy");
       input.disabled = true;
+      const view = progressView(), cancelButton = $("#drop-cancel");
+      cancelButton.hidden = false;
+      cancelButton.onclick = e => { e.preventDefault(); e.stopPropagation(); cancelButton.textContent = "Cancelling"; client.cancel(); };
       let ok = false;
       try {
-        const body = await shrink(file);
-        let response;
-        try { response = await fetch(api(`vectorize?mode=${encodeURIComponent(mode)}&stream=1`), { method: "POST", body, headers: { "Content-Type": body.type || "application/octet-stream" } }); }
-        catch (e) { throw new Error("The converter did not answer in time. Try a simpler or smaller image, or try again in a minute."); }
-        if (!response.ok) {
-          const errorBody = await response.json().catch(() => ({}));  // hosts such as Vercel refuse big uploads with plain text
-          throw new Error(errorBody.error || (body.size > 4.5 * 1024 * 1024 ? "That image is too big for this server. Choose one under 4.5 MB." : response.status >= 500 ? "The converter took too long on this image. Try a simpler or smaller one." : "The converter could not read this image."));
-        }
-        const result = await readStream(response, startedAt);
-        const id = `upload_${Date.now()}`;
-        CASES.unshift({ id, title: file.name.replace(/\.[^.]+$/, "").slice(0, 28), level: "upload", kind: result.kind, input: URL.createObjectURL(file), ours_svg: result.svg,
-          meta: { kind: result.kind, layers: result.layers, shapes: result.shapes, colours: result.colours, sec: result.sec } });
-        $$(".filters button").forEach(button => button.setAttribute("aria-pressed", String(button.dataset.level === "all")));
-        renderThumbs();
-        select(id);
+        const result = await start(update => view.update(update));
+        if (!result) { setState("idle", "Drop an image or choose one", "PNG, JPG or WebP. Big photos are scaled down first."); return; }
+        addResult(name, preview, result);
         ok = true;
         setState("done", `${KIND_NAME[result.kind] || "Done"}: ${result.layers} layer${result.layers === 1 ? "" : "s"}, ${result.shapes} shape${result.shapes === 1 ? "" : "s"} in ${result.sec} s`,
-          `${file.name} is ready below.`, again);
+          `${name} is ready below.`, again);
         $("#examples").scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth" });
       } catch (e) {
-        setState("error", `Could not convert ${file.name}`, e.message, again);
+        if (e instanceof window.UnflattenJobs.Cancelled) setState("idle", "Conversion cancelled", "Drop an image here or click to choose one.");
+        else setState("error", `Could not convert ${name}`, e.message, again);
       } finally {
+        view.done();
+        cancelButton.hidden = true;
+        cancelButton.textContent = "Cancel";
         drop.classList.remove("busy");
         input.disabled = false;
         input.value = "";
@@ -674,6 +659,18 @@
         if (!ok) URL.revokeObjectURL(preview);
       }
     }
+
+    async function convertFile(file) {
+      if (!file || !file.type.startsWith("image/")) { setState("error", "That file is not an image", "Choose a PNG, JPG or WebP.", again); return; }
+      if (file.size > 25 * 1024 * 1024) { setState("error", "That image is too big", "It is over 25 MB. Choose a smaller one.", again); return; }
+      const mode = (document.querySelector('input[name="mode"]:checked') || {}).value || "auto";
+      const body = await shrink(file);
+      await runConversion(file.name, body, onUpdate => client.convert({ blob: body, name: file.name, mode }, onUpdate));
+    }
+
+    // A conversion that was still running when the page was closed or reloaded continues here.
+    const saved = await client.saved();
+    if (saved && saved.jobId && !saved.result) runConversion(saved.name, saved.blob, onUpdate => client.resume(onUpdate));
 
     input.addEventListener("change", () => convertFile(input.files[0]));
     ["dragenter", "dragover"].forEach(type => drop.addEventListener(type, e => { e.preventDefault(); drop.classList.add("over"); }));
