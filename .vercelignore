@@ -1,3 +1,4 @@
+# pyproject.toml holds only ruff settings; hiding it makes Vercel install from requirements.txt
 .git
 **/__pycache__
 **/*.pyc
@@ -12,3 +13,4 @@ requirements-research.txt
 website/_backup*
 website/serve.py
 website/build_cases.py
+pyproject.toml
