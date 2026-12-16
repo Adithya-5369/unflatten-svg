@@ -14,9 +14,11 @@ Raster image to editable, layered SVG on a CPU. Site: https://unflatten-svg.verc
   - `svg-tools.js`: sanitize untrusted SVG (allowlist), id scoping (`ufs-` prefix on the page, removed on
     export), optimize, single-layer SVG, PNG, ZIP writer.
   - `cases.js` + `cases/`: precomputed examples, written by `website/build_cases.py`.
-  - `serve.py`: local, Docker and Hugging Face server (static files, `/api/vectorize`, `/api/jobs`).
+  - `serve.py`: local and Docker server (static files, `/api/vectorize`, `/api/jobs`).
 - `api/`: Vercel Python functions (`vectorize.py` streams; there is no durable job API on Vercel).
-- `deploy/`: hosting guide, Vercel build script, Hugging Face Space builder.
+  The public site runs on Vercel only. Hugging Face Docker Spaces need PRO since July 2026, so they are not used.
+  On Vercel, a reload restarts a running conversion from the image saved in IndexedDB (`pending` flag).
+- `deploy/`: hosting guide, Vercel build script, Hugging Face Space builder (needs PRO).
 
 ## Run and check
 - `venv/Scripts/python.exe website/serve.py --port 8765` (add `--no-jobs` to test the Vercel-style stream path).

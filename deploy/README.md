@@ -13,7 +13,10 @@ Open http://localhost:7860. The page and the API come from the same container, s
 
 ## 2. Host it (pick one)
 
-**Hugging Face Spaces (free CPU, recommended)**
+**Hugging Face Spaces (needs a PRO plan)**
+
+Since July 2026, free Hugging Face accounts can create only Static Spaces and ZeroGPU Gradio Spaces. Docker Spaces
+need a PRO subscription, so the public site does not use one. These steps are kept for anyone with a PRO account.
 
 1. Create a Space at https://huggingface.co/new-space, SDK **Docker**, hardware **CPU basic**.
 2. Build the folder and push it:
@@ -31,6 +34,8 @@ Open http://localhost:7860. The page and the API come from the same container, s
 The Space runs the durable job API (`/api/jobs`, see `docs/jobs.md`): a conversion keeps running when the visitor
 reloads the page, switches tabs or loses the network, and the page picks it up again. A free Space sleeps after
 two days without visitors; the first request after that waits for it to start. Nothing pings it to keep it awake.
+
+Any other host that runs a Docker container (a free VM, for example) can run the same image with the same job API.
 
 **Vercel (the whole site, page and converter)**
 

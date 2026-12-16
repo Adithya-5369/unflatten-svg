@@ -8,11 +8,14 @@ asks for the job again later.
 
 | Host | Endpoint | Durable? |
 |---|---|---|
-| `website/serve.py` (local run, Docker, Hugging Face Space) | `/api/jobs` | Yes. SQLite table plus worker threads. |
-| Vercel (`api/vectorize.py`) | `/api/vectorize?stream=1` only | No. The conversion runs inside the request. |
+| `website/serve.py` (local run, any Docker host) | `/api/jobs` | Yes. SQLite table plus worker threads. |
+| Vercel (`api/vectorize.py`) | `/api/vectorize?stream=1` only | No. The conversion runs inside the request. This is the public site. |
 
 The page reads `GET /api/health`. It uses jobs when the answer has `"jobs": true`. Otherwise it uses the stream, and
 on a disconnect it sends the same image again (see "Browser side").
+
+The public site runs on Vercel only. Free Hugging Face accounts can no longer create Docker Spaces (July 2026), and
+the other free container hosts give 0.1 vCPU, which is slower than a Vercel function.
 
 ## API
 
@@ -66,4 +69,6 @@ key. It does the following:
 - When the server answers `unknown` (restart without storage, or expiry), it submits the stored image again with
   the same key.
 - After a reload, it restores the workspace (image, settings and the job or the finished SVG).
+- On a stream-only host, a conversion that was running is marked `pending` in IndexedDB. After a reload it starts
+  again from the saved image. Work already done on the server is lost, but the visitor does not have to upload again.
 - It can show a browser notification when a long job finishes while the tab is hidden, if the user allowed it.

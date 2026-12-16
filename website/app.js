@@ -655,7 +655,7 @@
       live.hidden = false;
       const durable = Boolean((await client.health() || {}).jobs);
       setState("busy", `Converting ${name}`, "Uploading", "Icons take a few seconds, detailed images and photos up to four minutes." +
-        (durable ? " You can leave or reload this page; the job keeps running." : " Keep this page open until it finishes."));
+        (durable ? " You can leave or reload this page; the job keeps running." : " Keep this page open until it finishes. If it reloads, the conversion starts again from your image."));
       drop.classList.add("busy");
       input.disabled = true;
       const view = progressView(), cancelButton = $("#drop-cancel");
@@ -696,7 +696,7 @@
 
     // A conversion that was still running when the page was closed or reloaded continues here.
     const saved = await client.saved();
-    if (saved && saved.jobId && !saved.result) runConversion(saved.name, saved.blob, onUpdate => client.resume(onUpdate));
+    if (saved && (saved.jobId || saved.pending) && !saved.result) runConversion(saved.name, saved.blob, onUpdate => client.resume(onUpdate));
 
     input.addEventListener("change", () => convertFile(input.files[0]));
     ["dragenter", "dragover"].forEach(type => drop.addEventListener(type, e => { e.preventDefault(); drop.classList.add("over"); }));

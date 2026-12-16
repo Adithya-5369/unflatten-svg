@@ -1223,7 +1223,7 @@
     const info = await client.health();
     $("#server-note").textContent = !info ? "Converter: not reachable. Opening SVG files and examples still works."
       : info.jobs ? "Converter: durable jobs (you can reload or close this tab while it works)."
-        : "Converter: streaming (keep this tab open while it works).";
+        : "Converter: streaming. Keep this tab open while it works; after a reload the conversion starts again from your image.";
     if (!info) chip("warn", "Converter offline");
 
     if (params.get("example")) {
@@ -1250,7 +1250,7 @@
       fit();
       chip("idle", "Workspace restored");
     }
-    if (pending && pending.jobId && !pending.result) {
+    if (pending && (pending.jobId || pending.pending) && !pending.result) {
       if (!S.input || pending.name !== S.name) { await setInput(pending.blob, pending.name); removeSvg(); setEmpty(false); setView("original"); fit(); }
       runConversion(update => client.resume(update));
     }

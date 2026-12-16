@@ -274,21 +274,26 @@
           }
           result = await follow(record, emit, controller.signal);
         } else {
+          // this host keeps no job, so the saved image is marked pending: a reload sends it again
+          if (record.pending) emit({ phase: "resubmitting", note: "The page was reloaded. Starting the conversion again from the saved image." });
+          record.pending = true;
+          await dbPut(record);
           result = await stream(record, emit, controller.signal);
         }
         record.result = result;
         record.jobId = null;
+        record.pending = false;
         await dbPut(record);
         emit({ phase: "completed" });
         notifyDone("Your SVG is ready", `${record.name}: ${result.layers} layers, ${result.shapes} shapes`);
         return result;
       } catch (e) {
         if (e instanceof Cancelled || controller.signal.aborted) {
-          if (record.jobId) { record.jobId = null; await dbPut(record); }
+          if (record.jobId || record.pending) { record.jobId = null; record.pending = false; await dbPut(record); }
           emit({ phase: "cancelled" });
           throw new Cancelled();
         }
-        if (!e.keepJob && record.jobId) { record.jobId = null; await dbPut(record); }
+        if (!e.keepJob && (record.jobId || record.pending)) { record.jobId = null; record.pending = false; await dbPut(record); }
         emit({ phase: "failed", note: e.message });
         if (document.hidden) notifyDone("Conversion failed", record.name);
         throw e;
@@ -307,7 +312,7 @@
 
     async function resume(onUpdate) {
       const record = await dbGet();
-      if (!record || !record.jobId || record.result || record.base !== base) return null;
+      if (!record || !(record.jobId || record.pending) || record.result || record.base !== base) return null;
       return execute(record, onUpdate);
     }
 
