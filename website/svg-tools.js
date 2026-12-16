@@ -12,6 +12,16 @@
     "femergenode", "femorphology", "image", "metadata"]);
   const ATTR_OK = /^(id|class|d|x|y|x1|y1|x2|y2|cx|cy|r|rx|ry|fx|fy|width|height|points|viewbox|preserveaspectratio|transform|fill|fill-opacity|fill-rule|stroke|stroke-width|stroke-opacity|stroke-linecap|stroke-linejoin|stroke-miterlimit|stroke-dasharray|stroke-dashoffset|opacity|offset|stop-color|stop-opacity|gradientunits|gradienttransform|spreadmethod|clip-path|clippathunits|clip-rule|mask|maskunits|maskcontentunits|patternunits|patterncontentunits|patterntransform|font-family|font-size|font-weight|font-style|text-anchor|dominant-baseline|letter-spacing|dx|dy|display|visibility|style|xmlns|xmlns:xlink|version|filterunits|primitiveunits|stddeviation|in|in2|result|mode|values|type|operator|radius|flood-color|flood-opacity|href|xlink:href|data-[a-z0-9_-]+)$/;
 
+  // Attribute values (presentation attributes and style) are read as CSS, so a regex on url( alone is not enough:
+  // CSS escapes ("u\72l(") and comments hide it, and image-set() and similar load files without url(.
+  // Any escape, comment or resource function makes the value unsafe; url() may only point inside the document.
+  function unsafeValue(value) {
+    if (/[\\]|\/\*|javascript:|expression\s*\(|@import|behavior\s*:|-moz-binding/i.test(value)) return true;
+    if (/(?:^|[^a-z-])(?:-webkit-)?(?:image-set|image|cross-fade|src|element)\s*\(/i.test(value)) return true;
+    for (const m of value.matchAll(/url\s*\(\s*(['"]?)\s*([^)'"]*)/gi)) if (!m[2].startsWith("#")) return true;
+    return false;
+  }
+
   function sanitize(text) {
     const doc = new DOMParser().parseFromString(text, "image/svg+xml");
     const root = doc.documentElement;
@@ -27,7 +37,7 @@
         if ((name === "href" || name === "xlink:href")) {
           // internal references and embedded raster images only
           if (!(value.startsWith("#") || (el.nodeName.toLowerCase() === "image" && /^data:image\/(png|jpe?g|webp|gif);base64,/i.test(value)))) el.removeAttribute(attr.name);
-        } else if (/url\s*\(\s*['"]?\s*(?!#)/i.test(value) || /javascript:|expression\s*\(|@import/i.test(value)) {
+        } else if (unsafeValue(value)) {
           el.removeAttribute(attr.name);
         }
       }
