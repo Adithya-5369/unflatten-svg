@@ -123,7 +123,9 @@ python -m src.evaluation.underdraw_protocol run --variants ours_pro,vtracer
 
 ## Acknowledgements
 
-The website examples are original artwork drawn for this project (`examples/`). The benchmarks used scenes from
+The website examples are original artwork drawn for this project (`examples/art`) and input images from the
+Qwen-Image-Layered and Qwen-SVG blogs (Qwen team, Alibaba) and the Stable-Layers page (Stability AI), credited on the
+page next to each one; every SVG shown is this project's own conversion. The benchmarks used scenes from
 SVG-Stack (StarVector); emoji from Twemoji (CC-BY 4.0), FXEmoji (CC-BY 4.0), EmojiOne 2
 (CC-BY 4.0), Fluent Emoji (MIT) and Noto Emoji (Apache 2.0). Baselines: VTracer and Open Vectorizer.
 

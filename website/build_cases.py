@@ -3,9 +3,11 @@
     venv/Scripts/python.exe website/build_cases.py           # convert new or changed examples
     venv/Scripts/python.exe website/build_cases.py --force   # convert every example again
 
-The examples are listed in examples/manifest.json. Each one is original artwork drawn for this project
-(examples/art/*.svg). The artwork is rendered to a 512 px PNG and converted by src/semantic/convert.py, exactly like
-an upload, with the mode the manifest names. Nothing in the gallery comes from another project or a test set.
+The examples are listed in examples/manifest.json. An entry with "art" is original artwork drawn for this project
+(examples/art/*.svg), rendered to a 512 px PNG. An entry with "image" is an input image taken from another project's
+public page (examples/reference/*.png); it carries "credit" and "source", which the page shows next to it. Either
+way the image is converted by src/semantic/convert.py, exactly like an upload, with the mode the manifest names: the
+output is always this engine's own.
 
 Each example gets a folder under website/cases/ (input.png, ours.svg, meta.json) and an entry in website/cases.js,
 which the page reads as window.CASES. A converted example is cached: it is converted again only when its artwork or
@@ -25,6 +27,7 @@ sys.path.insert(0, ROOT)
 EXAMPLES = os.path.join(ROOT, "examples")
 DST = os.path.join(ROOT, "website", "cases")
 SIZE = 512
+INLINE_MAX = 40_000  # bytes of SVG text inlined into cases.js
 
 
 def _read_text(path):
@@ -45,8 +48,12 @@ def build_one(entry, force):
 
     from src.semantic.convert import convert
 
-    art = _read_text(os.path.join(EXAMPLES, entry["art"]))
-    key = hashlib.sha256(f"{entry['mode']}\n{art}".encode()).hexdigest()[:16]
+    if "art" in entry:
+        art = _read_text(os.path.join(EXAMPLES, entry["art"])).encode()
+    else:
+        with open(os.path.join(EXAMPLES, entry["image"]), "rb") as f:
+            art = f.read()
+    key = hashlib.sha256(entry["mode"].encode() + b"\n" + art).hexdigest()[:16]
     out_dir = os.path.join(DST, entry["id"])
     meta_path = os.path.join(out_dir, "meta.json")
     meta = None
@@ -57,7 +64,7 @@ def build_one(entry, force):
             meta = None
     if meta is None:
         os.makedirs(out_dir, exist_ok=True)
-        png = cairosvg.svg2png(bytestring=art.encode(), output_width=SIZE, output_height=SIZE)
+        png = cairosvg.svg2png(bytestring=art, output_width=SIZE, output_height=SIZE) if "art" in entry else art
         with open(os.path.join(out_dir, "input.png"), "wb") as f:
             f.write(png)
         result = convert(png, mode=entry["mode"])
@@ -76,7 +83,9 @@ def build_one(entry, force):
         "kind": meta["kind"],
         "shapes": _shapes(svg),
         "meta": {k: meta[k] for k in ("kind", "layers", "shapes", "colours", "sec") if k in meta},
-        "ours_svg": svg,
+        # small SVGs are inlined (the page also works from file://); big ones are fetched when they are opened
+        **({"ours_svg": svg} if len(svg) <= INLINE_MAX else {"svg_url": f"cases/{entry['id']}/ours.svg"}),
+        **{k: entry[k] for k in ("credit", "source") if k in entry},
     }
 
 

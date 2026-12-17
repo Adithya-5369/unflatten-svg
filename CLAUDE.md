@@ -15,7 +15,9 @@ Raster image to editable, layered SVG on a CPU. Site: https://unflatten-svg.verc
   - `svg-tools.js`: sanitize untrusted SVG (allowlist), id scoping (`ufs-` prefix on the page, removed on
     export), optimize, single-layer SVG, PNG, ZIP writer.
   - `cases.js` + `cases/`: precomputed examples, written by `website/build_cases.py` from `examples/manifest.json`.
-    Examples are original artwork in `examples/art/` (never test-set or third-party images), converted by the engine.
+    Examples are original artwork (`examples/art/`) or input images from the Qwen-Image-Layered, Qwen-SVG and
+    Stable-Layers pages (`examples/reference/`, approved by the owner, always shown with a credit and source link).
+    Every SVG is this engine's own conversion. SVGs over 40 KB are fetched on demand (`svg_url`), not inlined.
   - `serve.py`: local and Docker server (static files, `/api/vectorize`, `/api/jobs`).
 - `api/`: Vercel Python functions (`vectorize.py` streams; there is no durable job API on Vercel).
   The public site runs on Vercel only. Hugging Face Docker Spaces need PRO since July 2026, so they are not used.
@@ -31,7 +33,8 @@ Raster image to editable, layered SVG on a CPU. Site: https://unflatten-svg.verc
 - Vercel installs dependencies from `requirements.txt` only because `pyproject.toml` is listed in `.vercelignore`.
   Keep it there. Keep heavy dependencies out of `requirements.txt` (Vercel limit is 500 MB).
 - The UI shows only real progress (converter status lines, "layer i of n"). Never show invented percentages.
-- Example outputs must come from this engine. Never show another project's output or copyrighted art as ours.
+- Example outputs must come from this engine. Never show another project's output as ours. A third-party input
+  image needs the owner's approval and a visible credit (`credit` and `source` in the manifest).
 - The project is not open source (all rights reserved, see `LICENSE`). Do not call it open source anywhere, and do
   not add a citation block.
 - The landing page design is fixed: no pills, no eyebrow labels, no CTA band.

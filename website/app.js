@@ -169,7 +169,7 @@
   // ---------- hero: raster -> trace -> fill -> layers ----------
   async function playHero() {
     const ids = ["sunrise", "rocket", "coffee", "plane", "sailboat"];
-    const sequence = ids.map(id => CASES.find(example => example.id === id)).filter(Boolean);
+    const sequence = ids.map(id => CASES.find(example => example.id === id)).filter(example => example && example.ours_svg);
     if (!sequence.length) return;
     const stack = $("#stack"), pix = $("#pix"), pixSmall = $("#pix-small"), anchors = $("#anchors"), phaseItems = $$("#phase li");
     const layerList = $("#live-layers"), code = $("#live-code"), status = $("#live-status");
@@ -353,9 +353,23 @@
     });
   }
 
-  function select(id) {
+  // Big example SVGs are not inlined in cases.js: fetch one the first time it is shown.
+  async function ensureSvg(example) {
+    if (example.ours_svg || !example.svg_url) return;
+    const response = await fetch(example.svg_url);
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    example.ours_svg = await response.text();
+  }
+
+  async function select(id) {
     const example = CASES.find(item => item.id === id);
     if (!example) return;
+    viewer.want = id;  // the latest pick wins when an earlier one is still loading
+    if (!example.ours_svg) {
+      $("#board-note").textContent = "Loading the SVG";
+      try { await ensureSvg(example); } catch (e) { $("#board-note").textContent = "This example could not be loaded."; return; }
+      if (viewer.want !== id) return;
+    }
     viewer.example = example;
     $$("#thumbs button").forEach(button => button.dataset.id === id ? button.setAttribute("aria-current", "true") : button.removeAttribute("aria-current"));
     inputImage.src = example.input;
@@ -379,6 +393,18 @@
     if (viewer.points) drawPoints();
     renderLayerList();
     $("#board-note").textContent = viewer.points ? `${viewer.anchorCount} anchor points` : "";
+    // examples whose input image comes from another project's page name that page; the SVG is always ours
+    const credit = $("#ex-credit");
+    credit.hidden = !viewer.example.credit;
+    if (viewer.example.credit) {
+      credit.textContent = "";
+      const link = document.createElement("a");
+      link.href = viewer.example.source;
+      link.target = "_blank";
+      link.rel = "noopener";
+      link.textContent = viewer.example.credit;
+      credit.append(link, document.createTextNode(". The SVG is unflatten.svg's own conversion."));
+    }
     const download = $("#dl-svg");
     if (download.href.startsWith("blob:")) URL.revokeObjectURL(download.href);
     download.href = URL.createObjectURL(new Blob([text], { type: "image/svg+xml" }));

@@ -1,11 +1,6 @@
 {
-  "about": "Original example artwork for the website gallery, drawn for this project. Each entry is rendered to a 512 px PNG and converted by src/semantic/convert.py, exactly like an upload. Rebuild: venv/Scripts/python.exe website/build_cases.py",
-  "groups": {
-    "scene": "Illustrations",
-    "icon": "Icons",
-    "mono": "One colour",
-    "line": "Line art"
-  },
+  "about": "Example images for the website gallery. Entries with 'art' are original artwork drawn for this project (examples/art). Entries with 'image' are input images from other projects' public pages (examples/reference), shown with a credit; only the conversion is ours. Every example is converted by src/semantic/convert.py exactly like an upload. Rebuild: venv/Scripts/python.exe website/build_cases.py",
+  "groups": {"scene": "Illustrations", "icon": "Icons", "mono": "One colour", "line": "Line art", "ref": "Qwen & Stable Layers"},
   "examples": [
     {"id": "sunrise", "title": "Sunrise", "art": "art/sunrise.svg", "group": "scene", "mode": "auto"},
     {"id": "sailboat", "title": "Sailboat", "art": "art/sailboat.svg", "group": "scene", "mode": "auto"},
@@ -18,6 +13,19 @@
     {"id": "camera", "title": "Camera", "art": "art/camera.svg", "group": "mono", "mode": "mono"},
     {"id": "leaf", "title": "Leaf", "art": "art/leaf.svg", "group": "icon", "mode": "auto"},
     {"id": "plane", "title": "Paper plane", "art": "art/plane.svg", "group": "mono", "mode": "mono"},
-    {"id": "house", "title": "House sketch", "art": "art/house.svg", "group": "line", "mode": "lineart"}
+    {"id": "house", "title": "House sketch", "art": "art/house.svg", "group": "line", "mode": "lineart"},
+    {"id": "sour_candy", "title": "Sour candy poster", "image": "reference/sour_candy.png", "group": "ref", "mode": "auto", "credit": "Input image: Qwen-Image-Layered blog (Qwen team, Alibaba)", "source": "https://qwen.ai/blog?id=qwen-image-layered"},
+    {"id": "trick_or_treat", "title": "Trick or treat poster", "image": "reference/trick_or_treat.png", "group": "ref", "mode": "auto", "credit": "Input image: Qwen-Image-Layered blog (Qwen team, Alibaba)", "source": "https://qwen.ai/blog?id=qwen-image-layered"},
+    {"id": "halloween_party", "title": "Halloween party", "image": "reference/halloween_party.png", "group": "ref", "mode": "auto", "credit": "Input image: Qwen-Image-Layered blog (Qwen team, Alibaba)", "source": "https://qwen.ai/blog?id=qwen-image-layered"},
+    {"id": "halloween_night", "title": "Happy Halloween", "image": "reference/halloween_night.png", "group": "ref", "mode": "auto", "credit": "Input image: Qwen-Image-Layered blog (Qwen team, Alibaba)", "source": "https://qwen.ai/blog?id=qwen-image-layered"},
+    {"id": "birthday", "title": "Birthday party", "image": "reference/birthday.png", "group": "ref", "mode": "auto", "credit": "Input image: Qwen-Image-Layered blog (Qwen team, Alibaba)", "source": "https://qwen.ai/blog?id=qwen-image-layered"},
+    {"id": "no_smoking", "title": "No-smoking poster", "image": "reference/no_smoking.png", "group": "ref", "mode": "auto", "credit": "Input image: Qwen-Image-Layered blog (Qwen team, Alibaba)", "source": "https://qwen.ai/blog?id=qwen-image-layered"},
+    {"id": "city_selfie", "title": "City selfie", "image": "reference/city_selfie.png", "group": "ref", "mode": "auto", "credit": "Input image: Qwen-Image-Layered blog (Qwen team, Alibaba)", "source": "https://qwen.ai/blog?id=qwen-image-layered"},
+    {"id": "dream_island", "title": "Dream island", "image": "reference/dream_island.png", "group": "ref", "mode": "auto", "credit": "Input image: Qwen-Image-Layered blog (Qwen team, Alibaba)", "source": "https://qwen.ai/blog?id=qwen-image-layered"},
+    {"id": "phone", "title": "Phone ad", "image": "reference/phone.png", "group": "ref", "mode": "auto", "credit": "Input image: Qwen-Image-Layered blog (Qwen team, Alibaba)", "source": "https://qwen.ai/blog?id=qwen-image-layered"},
+    {"id": "deer", "title": "Deer painting", "image": "reference/deer.png", "group": "ref", "mode": "auto", "credit": "Input image: Qwen-Image-Layered blog (Qwen team, Alibaba)", "source": "https://qwen.ai/blog?id=qwen-image-layered"},
+    {"id": "butterfly", "title": "Butterfly poster", "image": "reference/butterfly.png", "group": "ref", "mode": "auto", "credit": "Input image: Qwen-SVG blog (Qwen team, Alibaba)", "source": "https://qwen.ai/blog?id=qwen-svg"},
+    {"id": "calligraphy", "title": "Calligraphy", "image": "reference/calligraphy.png", "group": "ref", "mode": "auto", "credit": "Input image: Qwen-SVG blog (Qwen team, Alibaba)", "source": "https://qwen.ai/blog?id=qwen-svg"},
+    {"id": "mountains", "title": "Misty mountains", "image": "reference/mountains.png", "group": "ref", "mode": "auto", "credit": "Input image: Stable-Layers project page (Stability AI)", "source": "https://stability-ai.github.io/stable-layers.github.io/"}
   ]
 }

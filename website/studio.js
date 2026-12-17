@@ -202,6 +202,13 @@
       if (!response.ok) throw new Error();
       await setInput(await response.blob(), `${example.title}.png`);
     } catch (e) { showIntakeError("This example could not be loaded."); return; }
+    if (!example.ours_svg && example.svg_url) {
+      try {
+        const response = await fetch(example.svg_url);
+        if (!response.ok) throw new Error();
+        example.ours_svg = await response.text();
+      } catch (e) { showIntakeError("This example could not be loaded."); return; }
+    }
     loadSvgText(example.ours_svg, { name: `${example.title}.png`, fresh: true });
     S.result = example.meta || null;
     showReport();
@@ -209,6 +216,12 @@
     setView("svg");
     fit();
     chip("done", "Example loaded (precomputed)");
+    // an example whose input image comes from another project's page names that page (the SVG is ours)
+    if (example.credit) {
+      chip("done", "Example: input from another project");
+      $("#status-chip").title = `${example.credit}. The SVG is unflatten.svg's own conversion.`;
+      $("#file-label").title = example.credit;
+    }
   }
 
   // ---------------------------------------------------------------- view, zoom, pan
@@ -1210,7 +1223,7 @@
 
   // ---------------------------------------------------------------- start
   function renderExamples() {
-    const picks = ["sunrise", "lighthouse", "rocket", "coffee", "cactus", "camera", "plane", "house"].map(id => (window.CASES || []).find(c => c.id === id)).filter(Boolean);
+    const picks = ["sunrise", "lighthouse", "rocket", "coffee", "camera", "house", "sour_candy", "butterfly"].map(id => (window.CASES || []).find(c => c.id === id)).filter(Boolean);
     $("#ex-row").innerHTML = picks.map(c => `<button class="ex" data-id="${esc(c.id)}"><img src="cases/${esc(c.id)}/input.png" alt="" loading="lazy"><span>${esc(c.title)}</span></button>`).join("");
     $$("#ex-row .ex").forEach(b => b.addEventListener("click", () => openExample(window.CASES.find(c => c.id === b.dataset.id))));
   }

@@ -1,0 +1,23 @@
+{
+ "kind": "photo",
+ "detected": "layered",
+ "style": "detailed",
+ "sec": 188.18,
+ "width": 282,
+ "height": 281,
+ "cropped": null,
+ "transparent": false,
+ "motifs": 1,
+ "copies": 4,
+ "repeats": 0,
+ "repeat_copies": 0,
+ "inks": null,
+ "cleaned": null,
+ "quality": "full",
+ "detail": "normal",
+ "layers": 51,
+ "shapes": 246,
+ "colours": 11,
+ "bytes": 156413,
+ "source_key": "c4d9480faddf6c5f"
+}
