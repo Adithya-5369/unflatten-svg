@@ -7,14 +7,26 @@ import numpy as np
 
 # Names CLIP may give an object that no panoptic class matches (the panoptic class names are added to these).
 EXTRA_NAMES = (
-    "envelope", "pen", "pencil", "saucer", "plate", "card", "sheet of paper", "notebook", "leaf", "petal", "flower",
-    "blossom", "plank", "shadow", "glass", "liquid", "tea", "beer", "foam", "ice cube", "label", "logo", "button",
-    "window", "stone", "cloud", "sun", "tree", "bush", "grass", "sand", "water", "wall", "floor", "road", "sky",
-    "table", "bottle", "cup", "mug", "bowl", "fruit", "spoon", "fork", "knife", "phone", "laptop", "book", "box",
-    "bag", "hat", "shoe", "hand", "person", "cat", "dog", "bird", "car", "building", "mountain", "pavement",
-    "brick wall", "concrete",
+    # people and animals
+    "person", "face", "hair", "hand", "child", "dog", "cat", "bird", "horse", "deer", "cow", "sheep", "rabbit", "fox",
+    "bear", "fish", "butterfly", "insect", "animal",
+    # nature
+    "tree", "tree trunk", "branch", "blossom", "flower", "petal", "leaf", "bush", "grass", "rock", "stone",
+    "mountain", "hill", "cloud", "sun", "moon", "star", "water", "wave", "sky", "snow", "sand", "dust", "smoke",
+    "fire", "splash", "shadow",
+    # things
+    "phone", "laptop", "screen", "camera lens", "cup", "mug", "glass", "bottle", "bowl", "plate", "saucer", "liquid",
+    "foam", "ice cube", "fruit", "cake", "candle", "balloon", "gift box", "box", "bag", "hat", "shoe", "ball", "toy",
+    "lamp", "chair", "table", "book", "envelope", "card", "sheet of paper", "notebook", "pen", "pencil", "sign",
+    "ribbon", "pumpkin", "house", "building", "window", "door", "wall", "floor", "road", "pavement", "brick wall",
+    "fence", "car", "boat", "bicycle", "umbrella",
+    # marks
+    "text", "letter", "label", "frame", "ring", "dot", "stripe", "pattern",
 )  # fmt: skip
-MIN_CLIP_PROB = 0.2  # below this, CLIP's guess is not used and the object is just "object"
+MIN_CLIP_PROB = 0.2  # below this, CLIP's guess is not used and the object is named by its colour
+BLEND_PROB = 0.35  # a mask CLIP names less surely than this may be a blend of several things
+MIN_OBJECT = 0.0015  # share of the picture a lone object needs; smaller ones stay part of the background
+COPY_PROB = 0.5  # pieces named this surely, all with the whole's name, are separate copies of it
 
 
 def clean_name(label: str) -> str:
@@ -137,7 +149,197 @@ def _merge_split(objects, lab_img):
     return objects
 
 
-def group_parts(rgb, lab_img, seg, infos, sam, parts, name_fn, max_obj=0.3, min_obj=0.0002):
+def _contact(a, b, grown_a, grown_b):
+    """Pixels on each side of the boundary two masks share (empty when they do not touch)."""
+    return a & grown_b, b & grown_a
+
+
+def _perimeter(mask):
+    m8 = mask.astype(np.uint8)
+    return max(1, int((m8 - cv2.erode(m8, np.ones((3, 3), np.uint8))).sum()))
+
+
+def _solidity(mask):
+    """Area over convex-hull area: near 1 for a blob, low for a branch or a ring."""
+    contours, _ = cv2.findContours(mask.astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    hull = cv2.contourArea(cv2.convexHull(np.concatenate(contours))) if contours else 0.0
+    return float(mask.sum() / hull) if hull > 0 else 1.0
+
+
+class _Union:
+    """Union-find that refuses to join two sets holding a pair that must stay apart."""
+
+    def __init__(self, n, apart=()):
+        self.up = list(range(n))
+        self.members = {i: {i} for i in range(n)}
+        self.apart = {(a, b) for a, b in apart} | {(b, a) for a, b in apart}
+
+    def find(self, i):
+        while self.up[i] != i:
+            self.up[i] = self.up[self.up[i]]
+            i = self.up[i]
+        return i
+
+    def join(self, a, b):
+        a, b = self.find(a), self.find(b)
+        if a == b or any((x, y) in self.apart for x in self.members[a] for y in self.members[b]):
+            return
+        self.up[a] = b
+        self.members[b] |= self.members.pop(a)
+
+
+def assemble(objects, sam, lab_img, depth, N, apart=()):
+    """Join object pieces into whole objects, and gather many small alike pieces into one set.
+
+    SAM often returns an object as several masks (a deer's head, body and legs; a phone's case and its camera), and
+    each would otherwise become an object of its own. Pieces are joined when:
+      - one lies inside the other (an eye in a face: its outline is almost all on the other piece);
+      - they share a long stretch of outline at the same depth (head and body), compared locally on both sides;
+      - one SAM mask holds both and little else (SAM saw them as one thing at a coarser level).
+    Then small pieces that look alike (colour, size, solidity) and number four or more become one set (fragments,
+    petals, dots), crumbs join the piece they touch most, and lone pieces under MIN_OBJECT of the picture stay in the
+    background. Returns a list of (mask, members, kind), kind "object" or "set"; members index the pieces it holds.
+    """
+    n = len(objects)
+    if n == 0:
+        return []
+    kernel = np.ones((3, 3), np.uint8)
+    grown = [cv2.dilate(o.astype(np.uint8), kernel, iterations=3).astype(bool) for o in objects]
+    area = [int(o.sum()) for o in objects]
+    perim = [_perimeter(o) for o in objects]
+    boxes = []
+    for o in objects:
+        ys, xs = np.nonzero(o)
+        boxes.append((ys.min(), ys.max(), xs.min(), xs.max()))
+    joined = _Union(n, apart)
+    for a in range(n):
+        for b in range(a + 1, n):
+            A, B = boxes[a], boxes[b]
+            if A[0] > B[1] + 4 or B[0] > A[1] + 4 or A[2] > B[3] + 4 or B[2] > A[3] + 4:
+                continue
+            side_a, side_b = _contact(objects[a], objects[b], grown[a], grown[b])
+            if side_a.sum() < 6 or side_b.sum() < 6:
+                continue
+            small = a if area[a] < area[b] else b
+            ring = grown[small] & ~objects[small]
+            if (ring & objects[b if small == a else a]).sum() > 0.8 * ring.sum():
+                joined.join(a, b)  # enclosed
+                continue
+            share = min(side_a.sum(), side_b.sum()) / (min(perim[a], perim[b]) * 3)
+            step = abs(float(np.median(depth[side_a]) - np.median(depth[side_b])))
+            if share > 0.25 and step < 0.04:
+                joined.join(a, b)  # long shared outline, no depth step
+    for mask in sam:
+        size = mask.sum()
+        if size > 0.6 * N:
+            continue
+        inside = [i for i in range(n) if (objects[i] & mask).sum() > 0.85 * area[i]]
+        if len(inside) >= 2 and sum(area[i] for i in inside) > 0.6 * size:
+            for i in inside[1:]:
+                joined.join(inside[0], i)
+    clusters: dict[int, list[int]] = {}
+    for i in range(n):
+        clusters.setdefault(joined.find(i), []).append(i)
+    wholes = [(np.logical_or.reduce([objects[i] for i in m]), m) for m in clusters.values()]
+
+    # small alike pieces -> sets
+    small = [k for k, (mask, _) in enumerate(wholes) if mask.sum() < 0.01 * N]
+    colour = {k: np.median(lab_img[wholes[k][0]], 0) for k in small}
+    size = {k: int(wholes[k][0].sum()) for k in small}
+    solid = {k: _solidity(wholes[k][0]) for k in small}
+    taken, out = set(), []
+    for k in sorted(small, key=lambda k: -size[k]):
+        if k in taken:
+            continue
+        alike = [
+            j
+            for j in small
+            if j not in taken
+            and np.linalg.norm(colour[j] - colour[k]) < 8
+            and 0.33 <= size[j] / size[k] <= 3
+            and abs(solid[j] - solid[k]) < 0.15
+        ]
+        if len(alike) >= 4:
+            taken.update(alike)
+            mask = np.logical_or.reduce([wholes[j][0] for j in alike])
+            out.append((mask, sorted(i for j in alike for i in wholes[j][1]), "set"))
+    rest = [(mask, m) for k, (mask, m) in enumerate(wholes) if k not in taken]
+
+    # crumbs join the whole they touch most
+    crumb = 0.0006 * N
+    big = [(mask, list(m)) for mask, m in rest if mask.sum() >= crumb]
+    for mask, members in rest:
+        if mask.sum() >= crumb:
+            continue
+        ring = cv2.dilate(mask.astype(np.uint8), kernel, iterations=2).astype(bool) & ~mask
+        touch = [int((ring & other).sum()) for other, _ in big]
+        if touch and max(touch) > 0:
+            j = int(np.argmax(touch))
+            big[j] = (big[j][0] | mask, big[j][1] + list(members))
+    # what is still too small to be an object on its own stays part of the background
+    out += [(mask, sorted(m), "object") for mask, m in big if mask.sum() >= MIN_OBJECT * N]
+    return out
+
+
+def _children(mask, sam):
+    """The SAM masks that divide a mask: inside it, each a fair share of it, not overlapping each other."""
+    size = mask.sum()
+    kids: list = []
+    for m in sam:  # largest first
+        area = m.sum()
+        if not (0.06 * size <= area <= 0.85 * size) or (m & mask).sum() < 0.85 * area:
+            continue
+        if any((m & k).sum() > 0.2 * area for k in kids):
+            continue
+        kids.append(m & mask)
+    return kids
+
+
+def split_mixed(objects, sam, name_fn, vocab, level=0):
+    """Split a mask that holds several different things (a deer standing against a tree trunk) into them.
+
+    SAM masks nest (whole, part, subpart), and the outermost one is sometimes a coarse blend of neighbours. A mask
+    is replaced by the SAM masks that divide it when CLIP says it is not one thing:
+      - a blend: the whole gets no confident name, its pieces get different names and one is named more surely;
+      - copies: every piece is confidently named what the whole is named (two deer, one partly over the other).
+    A part named differently from a confidently named whole (a phone's camera) keeps the whole together. Returns
+    the masks and the pairs of them (indices) that were split apart, so they are not joined again later.
+    """
+    if level > 1 or not objects:
+        return objects, []
+    plans = []
+    for t in objects:
+        kids = _children(t, sam)
+        enough = len(kids) >= 2 and np.logical_or.reduce(kids).sum() >= 0.6 * t.sum()
+        plans.append(kids if enough else [])
+    asks = [t for t, kids in zip(objects, plans) if kids] + [k for kids in plans for k in kids]
+    if not asks:
+        return objects, []
+    names = iter(name_fn(asks, vocab))
+    whole = {k: next(names) for k, kids in enumerate(plans) if kids}
+    out, apart = [], []
+    for k, (t, kids) in enumerate(zip(objects, plans)):
+        if not kids:
+            out.append(t)
+            continue
+        got = [next(names) for _ in kids]
+        label, conf = whole[k]
+        blend = conf < BLEND_PROB and len({n for n, _ in got}) >= 2 and max(p for _, p in got) > conf
+        copies = all(n == label and p >= COPY_PROB for n, p in got)
+        if blend or copies:
+            rest = t & ~np.logical_or.reduce(kids)
+            pieces, inner = split_mixed(kids, sam, name_fn, vocab, level + 1)
+            pieces = pieces + ([rest] if rest.sum() >= 0.1 * t.sum() else [])
+            base = len(out)
+            apart += [(base + a, base + b) for a, b in inner]
+            apart += [(base + a, base + b) for a in range(len(pieces)) for b in range(a + 1, len(pieces))]
+            out += pieces
+        else:
+            out.append(t)
+    return out, apart
+
+
+def group_parts(rgb, lab_img, seg, infos, sam, parts, name_fn, depth=None, max_obj=0.3, min_obj=0.0002):
     """Group parts into objects plus one background.
 
     Objects are the outermost SAM masks that pass `_is_object`, plus panoptic things SAM did not cover. Each part
@@ -166,38 +368,61 @@ def group_parts(rgb, lab_img, seg, infos, sam, parts, name_fn, max_obj=0.3, min_
             objects.append(mask)
     objects = _merge_split(objects, lab_img)
     covered = np.zeros((H, W), bool)
-    for t in objects:
+    for k, t in enumerate(objects):  # pieces do not overlap: a later piece keeps only what is still free
+        objects[k] = t & ~covered
         covered |= t
     for i, info in enumerate(infos):
         segment = seg == i
         if info["thing"] and segment.sum() >= min_obj * N and (segment & covered).sum() < 0.3 * segment.sum():
             objects.append(segment & ~covered)
+            covered |= segment
+    objects = [t for t in objects if t.any()]
+    vocab = sorted({clean_name(s["label"]).replace("_", " ") for s in infos if s["thing"]} | set(EXTRA_NAMES))
+    objects, apart = split_mixed(objects, sam, name_fn, vocab)
+    if depth is not None:
+        wholes = assemble(objects, sam, lab_img, depth, N, apart)
+    else:
+        wholes = [(t, [k], "object") for k, t in enumerate(objects)]
     n = int(parts.max()) + 1
     owner, part_names = [], []
     for i in range(n):
         part = parts == i
-        inside = [float((part & t).sum()) / part.sum() for t in objects]
+        inside = [float((part & t).sum()) / part.sum() for t, _, _ in wholes]
         ids, counts = np.unique(seg[part], return_counts=True)
         part_names.append(clean_name(infos[int(ids[counts.argmax()])]["label"]))
         owner.append(1 + int(np.argmax(inside)) if inside and max(inside) >= 0.6 else 0)
     groups = [{"label": "background", "thing": False, "background": True}]
-    unnamed = []
-    for t in objects:
-        ids, counts = np.unique(seg[t], return_counts=True)
-        main = int(ids[counts.argmax()])
-        if infos[main]["thing"] and counts.max() > 0.5 * t.sum():
-            groups.append({"label": infos[main]["label"], "thing": True})
-        else:
-            groups.append({"label": None, "thing": True})
-            unnamed.append(len(groups) - 1)
+    groups += [{"label": None, "thing": True, "set": kind == "set"} for _, _, kind in wholes]
     kept = sorted(set(owner) | {0})
-    unnamed = [g for g in unnamed if g in kept]
-    if unnamed:
-        vocab = sorted({clean_name(s["label"]).replace("_", " ") for s in infos} | set(EXTRA_NAMES))
-        for g, (label, prob) in zip(unnamed, name_fn([objects[g - 1] for g in unnamed], vocab)):
-            groups[g]["label"] = label if prob >= MIN_CLIP_PROB else "object"
+    named = [g for g in kept if g > 0]
+    if named:
+        for g, (label, prob) in zip(named, name_fn([wholes[g - 1][0] for g in named], vocab)):
+            if prob < MIN_CLIP_PROB:
+                label = colour_name(np.median(lab_img[wholes[g - 1][0]], 0)) + " shape"
+            groups[g]["label"] = label + (" pieces" if groups[g]["set"] else "")
     remap = {o: k for k, o in enumerate(kept)}
     return [groups[o] for o in kept], [remap[o] for o in owner], part_names
+
+
+def colour_name(lab) -> str:
+    """A plain colour word for a Lab colour (used when an object cannot be named)."""
+    light, a, b = (float(v) for v in lab)
+    chroma = np.hypot(a, b)
+    if chroma < 12:
+        for limit, word in ((85, "white"), (65, "light grey"), (35, "grey"), (15, "dark grey")):
+            if light > limit:
+                return word
+        return "black"
+    hue = np.degrees(np.arctan2(b, a)) % 360
+    name = "pink"
+    for limit, word in ((20, "pink"), (50, "red"), (75, "orange"), (105, "yellow"), (170, "green"), (230, "teal"),
+                        (290, "blue"), (335, "purple"), (360, "pink")):  # fmt: skip
+        if hue < limit:
+            name = word
+            break
+    if name in ("orange", "red") and light < 45:
+        name = "brown"
+    return ("dark " if light < 30 else "light " if light > 80 else "") + name
 
 
 # ------------------------------------------------------------------ order

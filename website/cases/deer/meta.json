@@ -2,7 +2,7 @@
  "kind": "photo",
  "detected": "layered",
  "style": "detailed",
- "sec": 117.65,
+ "sec": 230.9,
  "width": 282,
  "height": 281,
  "cropped": null,
@@ -15,9 +15,9 @@
  "cleaned": null,
  "quality": "full",
  "detail": "normal",
- "layers": 31,
- "shapes": 348,
- "colours": 11,
- "bytes": 231070,
+ "layers": 20,
+ "shapes": 356,
+ "colours": 16,
+ "bytes": 246176,
  "source_key": "c664ff195bffce56"
 }

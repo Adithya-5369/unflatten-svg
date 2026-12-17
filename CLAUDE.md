@@ -9,6 +9,9 @@ Raster image to editable, layered SVG on a CPU. Site: https://unflatten-svg.verc
   text lines (text.find_lines plus stroke and contrast checks) and redraws them as one sharp `text` group per line,
   and it drops seam strokes that make the match worse. It must never add loose colour patches (no pixel copying):
   the output stays object groups of designer shapes.
+  Grouping (`photo/objects.py`): one `<g data-role="object">` per whole object (blends split, pieces joined,
+  CLIP-named or colour-named), `data-role="set"` for many small alike pieces, background parts under the
+  background group. Empty groups are not written.
 - `src/service/jobs.py`: durable job queue (SQLite plus worker threads). Contract: `docs/jobs.md`.
 - `website/`: static site, vanilla JS, no build step, no dependencies.
   - `index.html`/`app.js`/`style.css`: landing page. It does not convert: its buttons and drop box open the studio

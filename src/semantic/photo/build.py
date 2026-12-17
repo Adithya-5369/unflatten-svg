@@ -143,7 +143,7 @@ def build_photo(rgb: np.ndarray, say: Callable[[str], None] | None = None) -> tu
     parts = split_parts(seg, sam)
     lab_img = rgb2lab(rgb)
     groups, owner, part_names = group_parts(
-        rgb, lab_img, seg, infos, sam, parts, lambda masks, vocab: models.clip_names(rgb, masks, vocab)
+        rgb, lab_img, seg, infos, sam, parts, lambda masks, vocab: models.clip_names(rgb, masks, vocab), depth=depth
     )
     n, G = len(owner), len(groups)
     say("Photo: " + ", ".join(clean_name(g["label"]) for g in groups[1:]) if G > 1 else "Photo: no separate objects")
@@ -213,11 +213,15 @@ def build_photo(rgb: np.ndarray, say: Callable[[str], None] | None = None) -> tu
         used_ids[label] = used_ids.get(label, 0) + 1
         return label if used_ids[label] == 1 else f"{label}_{used_ids[label]}"
 
+    def group_id(label):
+        # objects get the plain name ("deer", "deer_2"); background parts are named under the background
+        return new_id(clean_name(label))
+
     first = True
     for g in group_order:
         group = groups[g]
-        gid = new_id(clean_name(group["label"]))
-        role = "background" if group.get("background") else "object"
+        gid = group_id(group["label"])
+        role = "background" if group.get("background") else "set" if group.get("set") else "object"
         head = f'<g id="{gid}" data-role="{role}" data-label="{group["label"]}" data-depth="{gnear[g]:.2f}">'
         if g in textured:
             sid, radius = textured[g]
@@ -250,12 +254,13 @@ def build_photo(rgb: np.ndarray, say: Callable[[str], None] | None = None) -> tu
                 full, result = complete(visible, hidden)
             amodal = bool((full & ~visible).any())
             canvas.stats["completed"] += amodal
-            pid = new_id(part_names[i]) if role == "background" else f"{gid}_part{pn + 1}"
+            pid = f"{gid}_{clean_name(part_names[i])}_{pn + 1}" if role == "background" else f"{gid}_part{pn + 1}"
             body.append(_wrap(pid, _part_shapes(canvas, img, visible, full, result), amodal))
         if lines:
             body.append(f'<g id="{gid}_lines" data-role="lines">{"".join(stroke_svg(s) for s in lines)}</g>')
             canvas.stats["lines"] += len(lines)
-        out.append(head + "".join(body) + "</g>")
+        if any(body):  # an object whose parts all came out empty is left out
+            out.append(head + "".join(body) + "</g>")
     svg = (
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}">'
         f"<defs>{''.join(canvas.defs)}</defs>{''.join(out)}</svg>"

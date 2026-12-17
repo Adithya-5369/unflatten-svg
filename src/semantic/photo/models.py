@@ -130,9 +130,15 @@ def clip_names(rgb: np.ndarray, masks: list[np.ndarray], vocab: list[str]) -> li
         x0, x1 = max(xs.min() - pad, 0), min(xs.max() + pad + 1, mask.shape[1])
         crop = np.where(mask[y0:y1, x0:x1, None], rgb[y0:y1, x0:x1], 128).astype(np.uint8)
         crops.append(Image.fromarray(crop))
+    templates = ("a photo of a {}", "an illustration of a {}", "a drawing of a {}")
     with torch.no_grad():
-        inputs = proc(text=[f"a photo of a {v}" for v in vocab], images=crops, return_tensors="pt", padding=True).to(
-            device()
-        )
-        probs = model(**inputs).logits_per_image.softmax(-1).cpu().numpy()
+        # each name's text embedding is averaged over photo and drawing phrasings, so drawn objects are named too
+        text = proc(text=[t.format(v) for v in vocab for t in templates], return_tensors="pt", padding=True)
+        words = model.get_text_features(**text.to(device()))
+        words = words / words.norm(dim=-1, keepdim=True)
+        words = words.view(len(vocab), len(templates), -1).mean(1)
+        words = words / words.norm(dim=-1, keepdim=True)
+        pics = model.get_image_features(**proc(images=crops, return_tensors="pt").to(device()))
+        pics = pics / pics.norm(dim=-1, keepdim=True)
+        probs = (model.logit_scale.exp() * pics @ words.T).softmax(-1).cpu().numpy()
     return [(vocab[int(row.argmax())], float(row.max())) for row in probs]
