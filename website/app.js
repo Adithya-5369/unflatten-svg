@@ -1,7 +1,7 @@
 /* unflatten.svg: product page logic (no dependencies).
    Three parts share the helpers at the top:
    - the hero window, which loops through a few examples: pixels, traced outlines, filled shapes, layers fanned out;
-   - the examples viewer: thumbnails, the SVG / input / compare artboard, the layer list and the Replay build;
+   - the examples gallery: a grid of cards (the SVG, the input on hover) that open in the studio;
    - the try box: an image dropped or chosen there opens in the studio (studio.html), where it is converted.
    The examples come from cases.js (window.CASES), written by website/build_cases.py from examples/manifest.json. */
 (() => {
@@ -13,8 +13,7 @@
   const SVGNS = "http://www.w3.org/2000/svg";
   // Readable names for the data-shape values (or element names) the converter writes.
   const SHAPE_NAME = { circle: "circle", ellipse: "ellipse", rect: "rectangle", rounded_rect: "rounded rectangle", polygon: "polygon", path: "curve", patch: "patch" };
-  const KIND_NAME = { mono: "One-colour icon", lineart: "Line art", layered: "Colour art" };
-  const LEVEL_NAME = window.CASE_GROUPS || {};
+  const KIND_NAME = { mono: "One colour", lineart: "Line art", layered: "Colour art", photo: "Detailed image" };
   const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
   const capitalize = text => text.replace(/^./, ch => ch.toUpperCase());
 
@@ -330,176 +329,54 @@
     }
   }
 
-  // ---------- examples viewer ----------
-  const artboard = $("#artboard"), svgWrap = $("#ab-svg"), inputImage = $("#ab-input");
-  // example: the case on the artboard; mode: "ours" | "input" | "wipe"; xray / points: optional overlays;
-  // svg: the SVG element on the artboard; timers: pending Replay steps. anchorCount is set by drawPoints.
-  const viewer = { example: null, mode: "ours", xray: false, points: false, svg: null, timers: [] };
+  // ---------- examples gallery: a grid of cards; hover shows the input, a click opens the example in the studio ----------
+  const GALLERY_FIRST = 8;  // cards shown under "All" before "Show all"
 
-  function renderThumbs(level = "all") {
-    const ul = $("#thumbs");
-    ul.innerHTML = "";
-    CASES.filter(example => level === "all" || example.level === level).forEach(example => {
-      const li = document.createElement("li"), button = document.createElement("button");
-      button.type = "button";
-      button.dataset.id = example.id;
-      button.title = `${example.title} (${LEVEL_NAME[example.level] || ""})`;
-      button.setAttribute("aria-label", `${example.title}, ${LEVEL_NAME[example.level] || ""}`);
-      button.innerHTML = `<img src="${example.input}" alt="" loading="lazy" width="58" height="58">`;
-      if (viewer.example && viewer.example.id === example.id) button.setAttribute("aria-current", "true");
-      button.addEventListener("click", () => select(example.id));
-      li.appendChild(button);
-      ul.appendChild(li);
-    });
-  }
-
-  // Big example SVGs are not inlined in cases.js: fetch one the first time it is shown.
-  async function ensureSvg(example) {
-    if (example.ours_svg || !example.svg_url) return;
-    const response = await fetch(example.svg_url);
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    example.ours_svg = await response.text();
-  }
-
-  async function select(id) {
-    const example = CASES.find(item => item.id === id);
-    if (!example) return;
-    viewer.want = id;  // the latest pick wins when an earlier one is still loading
-    if (!example.ours_svg) {
-      $("#board-note").textContent = "Loading the SVG";
-      try { await ensureSvg(example); } catch (e) { $("#board-note").textContent = "This example could not be loaded."; return; }
-      if (viewer.want !== id) return;
-    }
-    viewer.example = example;
-    $$("#thumbs button").forEach(button => button.dataset.id === id ? button.setAttribute("aria-current", "true") : button.removeAttribute("aria-current"));
+  function exampleCard(example) {
+    const li = document.createElement("li"), link = document.createElement("a"), art = document.createElement("span");
+    li.className = "ex-card";
+    link.className = "ex-link";
+    link.href = `studio.html?example=${encodeURIComponent(example.id)}`;
+    link.setAttribute("aria-label", `${example.title}: open in the studio`);
+    art.className = "ex-art";
+    const svgImage = new Image(), inputImage = new Image();
+    svgImage.className = "ex-svg";
+    svgImage.src = `cases/${example.id}/ours.svg`;
+    inputImage.className = "ex-in";
     inputImage.src = example.input;
-    inputImage.alt = `Input image: ${example.title}`;
-    render();
-  }
-
-  // Redraw the artboard, the layer list and the download link for the current example and mode.
-  function render() {
-    stopBuild();
-    const text = viewer.example.ours_svg;
-    svgWrap.innerHTML = "";
-    viewer.svg = parseSVG(text);
-    svgWrap.appendChild(viewer.svg);
-    svgWrap.classList.toggle("xray", viewer.xray);
-    artboard.dataset.mode = viewer.mode;
-    const hideWipe = viewer.mode !== "wipe";
-    $("#wipe-handle").hidden = hideWipe;
-    $("#wipe").hidden = hideWipe;
-    $$(".seg button").forEach(button => button.setAttribute("aria-pressed", String(button.dataset.mode === viewer.mode)));
-    if (viewer.points) drawPoints();
-    renderLayerList();
-    $("#board-note").textContent = viewer.points ? `${viewer.anchorCount} anchor points` : "";
-    // examples whose input image comes from another project's page name that page; the SVG is always ours
-    const credit = $("#ex-credit");
-    credit.hidden = !viewer.example.credit;
-    if (viewer.example.credit) {
-      credit.textContent = "";
-      const link = document.createElement("a");
-      link.href = viewer.example.source;
-      link.target = "_blank";
-      link.rel = "noopener";
-      link.textContent = viewer.example.credit;
-      credit.append(link, document.createTextNode(". The SVG is unflatten.svg's own conversion."));
+    [svgImage, inputImage].forEach(image => { image.alt = ""; image.loading = "lazy"; image.decoding = "async"; });
+    const tag = document.createElement("span");
+    tag.className = "ex-tag";
+    tag.setAttribute("aria-hidden", "true");
+    art.append(svgImage, inputImage, tag);
+    const caption = document.createElement("span"), title = document.createElement("b"), detail = document.createElement("small");
+    caption.className = "ex-cap";
+    title.textContent = example.title;
+    const layers = (example.meta || {}).layers;
+    detail.textContent = [layers ? `${layers} layer${layers === 1 ? "" : "s"}` : "", KIND_NAME[example.kind] || ""].filter(Boolean).join(" · ");
+    caption.append(title, detail);
+    link.append(art, caption);
+    li.append(link);
+    if (example.credit) {  // the input image comes from another project's page; the SVG is ours
+      const source = document.createElement("a");
+      source.className = "ex-src";
+      source.href = example.source;
+      source.target = "_blank";
+      source.rel = "noopener";
+      source.textContent = example.credit.replace(/^Input image: /, "Input: ");
+      source.title = `${example.credit}. The SVG is unflatten.svg's own conversion.`;
+      li.append(source);
     }
-    const download = $("#dl-svg");
-    if (download.href.startsWith("blob:")) URL.revokeObjectURL(download.href);
-    download.href = URL.createObjectURL(new Blob([text], { type: "image/svg+xml" }));
-    download.download = `${viewer.example.id}.svg`;
-    $("#open-studio").href = `studio.html?example=${encodeURIComponent(viewer.example.id)}`;
+    return li;
   }
 
-  const EYE_ON = `<svg viewBox="0 0 16 16"><path d="M1 8s2.5-5 7-5 7 5 7 5-2.5 5-7 5-7-5-7-5z"/><circle cx="8" cy="8" r="2"/></svg>`;
-  const EYE_OFF = `<svg viewBox="0 0 16 16"><path d="M2 2l12 12M1 8s2.5-5 7-5c1.4 0 2.6.5 3.6 1.1M15 8s-2.5 5-7 5c-1.4 0-2.6-.5-3.6-1.1"/></svg>`;
-
-  // The layer list, front layer first. Repeated names are numbered from the back ("Leaf 1" is the backmost).
-  function renderLayerList() {
-    const ol = $("#layer-list");
-    ol.innerHTML = "";
-    const layerEls = drawables(viewer.svg), seen = {}, total = {};
-    layerEls.forEach(el => { const name = describe(el).name; total[name] = (total[name] || 0) + 1; });
-    layerEls.slice().reverse().forEach(el => {
-      const description = describe(el), li = document.createElement("li");
-      if (total[description.name] > 1) {
-        seen[description.name] = (seen[description.name] || 0) + 1;
-        description.name = `${description.name} ${total[description.name] - seen[description.name] + 1}`;
-      }
-      li.innerHTML = `<button type="button" class="eye" aria-pressed="true" aria-label="Hide ${description.name}">${EYE_ON}</button>
-        <span class="swatch" style="background:${fillOf(el, viewer.svg)}"></span><span class="lname">${description.name}<span class="lkind">${description.kind}</span></span>`;
-      const eye = $(".eye", li);
-      eye.addEventListener("click", () => {
-        const on = eye.getAttribute("aria-pressed") !== "true";
-        eye.setAttribute("aria-pressed", String(on));
-        eye.setAttribute("aria-label", `${on ? "Hide" : "Show"} ${description.name}`);
-        el.style.display = on ? "" : "none";
-        li.classList.toggle("off", !on);
-        eye.innerHTML = on ? EYE_ON : EYE_OFF;
-      });
-      li.addEventListener("mouseenter", () => el.classList.add("hl"));
-      li.addEventListener("mouseleave", () => el.classList.remove("hl"));
-      ol.appendChild(li);
-    });
-  }
-
-  // Overlay every anchor point (squares, circles for centres) and curve handle on the artboard SVG.
-  function drawPoints() {
-    const viewBox = viewer.svg.viewBox.baseVal, r = 2.1 * (viewBox && viewBox.width ? viewBox.width : 256) / 256;
-    const overlay = svgElement("g", { class: "pts" });
-    viewer.anchorCount = 0;
-    $$("path,polygon,polyline,circle,ellipse,rect", viewer.svg).forEach(shape => {
-      if (shape.closest('[data-role="stage"]') || shape.closest(".pts") || shape.closest("defs")) return;
-      const group = svgElement("g", shape.getAttribute("transform") ? { transform: shape.getAttribute("transform") } : {});
-      anchorsOf(shape).forEach(p => {
-        if (!isFinite(p.x) || !isFinite(p.y)) return;
-        if (p.handle) {
-          group.appendChild(svgElement("line", { x1: p.to.x, y1: p.to.y, x2: p.x, y2: p.y }));
-          group.appendChild(svgElement("circle", { cx: p.x, cy: p.y, r: r * .6, class: "handle" }));
-        } else if (p.center) {
-          group.appendChild(svgElement("circle", { cx: p.x, cy: p.y, r, class: "anchor" }));
-          viewer.anchorCount++;
-        } else {
-          group.appendChild(svgElement("rect", { x: p.x - r, y: p.y - r, width: 2 * r, height: 2 * r, class: "anchor" }));
-          viewer.anchorCount++;
-        }
-      });
-      overlay.appendChild(group);
-    });
-    viewer.svg.appendChild(overlay);
-  }
-
-  function stopBuild() {
-    viewer.timers.forEach(clearTimeout);
-    viewer.timers = [];
-    $("#t-build").textContent = "Replay";
-  }
-
-  // Replay: hide every layer, then bring them back one at a time, each outline drawn before it fills.
-  // Clicking again while it runs stops it.
-  function replayBuild() {
-    if (viewer.mode !== "ours") { viewer.mode = "ours"; render(); }
-    if (viewer.timers.length) { stopBuild(); render(); return; }
-    const layerEls = drawables(viewer.svg);
-    if (!layerEls.length) return;
-    $("#t-build").textContent = "Stop";
-    layerEls.forEach(el => el.style.opacity = 0);
-    const step = reduceMotion ? 300 : Math.max(360, Math.min(850, 5000 / layerEls.length));
-    layerEls.forEach((el, i) => viewer.timers.push(setTimeout(() => {
-      const description = describe(el);
-      $("#board-note").textContent = `Layer ${i + 1} of ${layerEls.length}: ${description.name.toLowerCase()}`;
-      el.style.opacity = 1;
-      if (!reduceMotion) shapesIn(el).forEach(shape => {
-        let length = 0;
-        try { length = shape.getTotalLength(); } catch (e) { length = 0; }
-        if (!length) return;
-        shape.animate([{ strokeDasharray: length, strokeDashoffset: length, stroke: "var(--accent)", strokeWidth: 2, fillOpacity: 0 },
-          { strokeDasharray: length, strokeDashoffset: 0, stroke: "var(--accent)", strokeWidth: 2, fillOpacity: 0, offset: .6 },
-          { strokeDasharray: length, strokeDashoffset: 0, stroke: "var(--accent)", strokeWidth: 0, fillOpacity: 1 }], { duration: step * .95, easing: "ease-out" });
-      });
-      if (i === layerEls.length - 1) viewer.timers.push(setTimeout(() => { viewer.timers = []; $("#t-build").textContent = "Replay"; }, step));
-    }, 200 + i * step)));
+  function renderGallery(level = "all", everything = false) {
+    const list = CASES.filter(example => level === "all" || example.level === level);
+    const shown = level === "all" && !everything ? list.slice(0, GALLERY_FIRST) : list;
+    $("#gallery").replaceChildren(...shown.map(exampleCard));
+    const more = $("#gallery-more");
+    more.hidden = shown.length === list.length;
+    more.textContent = `Show all ${list.length} examples`;
   }
 
   function copyToClipboard(button, text) {
@@ -513,12 +390,9 @@
   function wireControls() {
     $$(".filters button").forEach(button => button.addEventListener("click", () => {
       $$(".filters button").forEach(other => other.setAttribute("aria-pressed", String(other === button)));
-      renderThumbs(button.dataset.level);
+      renderGallery(button.dataset.level);
     }));
-    $$(".seg button").forEach(button => button.addEventListener("click", () => { viewer.mode = button.dataset.mode; render(); }));
-    $("#t-build").addEventListener("click", replayBuild);
-    $("#wipe").addEventListener("input", e => artboard.style.setProperty("--wipe", `${e.target.value}%`));
-    $("#copy-svg").addEventListener("click", e => copyToClipboard(e.currentTarget, viewer.example.ours_svg));
+    $("#gallery-more").addEventListener("click", () => renderGallery("all", true));
     // code tabs, with arrow-key navigation between them
     const tabs = $$('.tabs [role="tab"]');
     const showTab = tab => tabs.forEach(other => {
@@ -593,9 +467,8 @@
     drop.addEventListener("drop", e => openInStudio(e.dataTransfer.files[0]));
   }
 
-  renderThumbs();
+  renderGallery();
   wireControls();
-  if (CASES.length) select((CASES.find(example => example.id === "lighthouse") || CASES[0]).id);
   setUpTry();
   playHero();
 })();

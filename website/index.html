@@ -172,6 +172,7 @@
     <div class="sec-head">
       <div>
         <h2 class="sec-title" id="ex-title">Open any <span class="hl">layer</span>.</h2>
+        <p class="sec-sub">Real conversions. Hover a card to see the input, click it to open the layers in the studio.</p>
       </div>
       <div class="filters" role="group" aria-label="Filter examples">
         <button type="button" data-level="all" aria-pressed="true">All</button>
@@ -182,38 +183,8 @@
         <button type="button" data-level="ref" aria-pressed="false">Qwen &amp; Stability</button>
       </div>
     </div>
-    <ul class="thumbs" id="thumbs" aria-label="Examples"></ul>
-    <div class="viewer">
-      <div class="canvas-col">
-        <div class="toolbar" role="toolbar" aria-label="View">
-          <div class="seg" role="group" aria-label="What to show">
-            <button type="button" data-mode="ours" aria-pressed="true">SVG</button>
-            <button type="button" data-mode="input" aria-pressed="false">Input</button>
-            <button type="button" data-mode="wipe" aria-pressed="false">Compare</button>
-          </div>
-          <div class="tools">
-            <button type="button" id="t-build">Replay</button>
-          </div>
-        </div>
-        <div class="artboard" id="artboard">
-          <img id="ab-input" alt="">
-          <div class="svgwrap" id="ab-svg"></div>
-          <div class="wipe-handle" id="wipe-handle" hidden></div>
-          <input type="range" id="wipe" min="0" max="100" value="50" aria-label="Move the divider between input and SVG" hidden>
-        </div>
-        <p class="board-note" id="board-note" aria-live="polite"></p>
-        <p class="ex-credit" id="ex-credit" hidden></p>
-      </div>
-      <aside class="side" aria-labelledby="layers-title">
-        <h3 id="layers-title">Layers</h3>
-        <ol id="layer-list"></ol>
-        <div class="side-actions">
-          <a id="dl-svg" class="btn btn-light btn-sm" download="layers.svg" href="#">Download SVG</a>
-          <button type="button" class="btn btn-dark btn-sm" id="copy-svg">Copy</button>
-          <a id="open-studio" class="btn btn-light btn-sm" href="studio.html">Edit in studio</a>
-        </div>
-      </aside>
-    </div>
+    <ul class="gallery" id="gallery" aria-label="Examples"></ul>
+    <div class="gallery-more"><button type="button" class="btn btn-dark btn-sm" id="gallery-more" hidden>Show all examples</button></div>
   </section>
 
   <!-- ============ how ============ -->
