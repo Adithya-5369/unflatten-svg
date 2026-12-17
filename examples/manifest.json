@@ -1,0 +1,23 @@
+{
+  "about": "Original example artwork for the website gallery, drawn for this project. Each entry is rendered to a 512 px PNG and converted by src/semantic/convert.py, exactly like an upload. Rebuild: venv/Scripts/python.exe website/build_cases.py",
+  "groups": {
+    "scene": "Illustrations",
+    "icon": "Icons",
+    "mono": "One colour",
+    "line": "Line art"
+  },
+  "examples": [
+    {"id": "sunrise", "title": "Sunrise", "art": "art/sunrise.svg", "group": "scene", "mode": "auto"},
+    {"id": "sailboat", "title": "Sailboat", "art": "art/sailboat.svg", "group": "scene", "mode": "auto"},
+    {"id": "lighthouse", "title": "Lighthouse", "art": "art/lighthouse.svg", "group": "scene", "mode": "auto"},
+    {"id": "rocket", "title": "Rocket", "art": "art/rocket.svg", "group": "scene", "mode": "auto"},
+    {"id": "balloon", "title": "Hot-air balloon", "art": "art/balloon.svg", "group": "scene", "mode": "auto"},
+    {"id": "fishbowl", "title": "Fishbowl", "art": "art/fishbowl.svg", "group": "scene", "mode": "auto"},
+    {"id": "coffee", "title": "Coffee cup", "art": "art/coffee.svg", "group": "icon", "mode": "auto"},
+    {"id": "cactus", "title": "Cactus", "art": "art/cactus.svg", "group": "icon", "mode": "auto"},
+    {"id": "camera", "title": "Camera", "art": "art/camera.svg", "group": "mono", "mode": "mono"},
+    {"id": "leaf", "title": "Leaf", "art": "art/leaf.svg", "group": "icon", "mode": "auto"},
+    {"id": "plane", "title": "Paper plane", "art": "art/plane.svg", "group": "mono", "mode": "mono"},
+    {"id": "house", "title": "House sketch", "art": "art/house.svg", "group": "line", "mode": "lineart"}
+  ]
+}

@@ -2,8 +2,8 @@
    Three parts share the helpers at the top:
    - the hero window, which loops through a few examples: pixels, traced outlines, filled shapes, layers fanned out;
    - the examples viewer: thumbnails, the SVG / input / compare artboard, the layer list and the Replay build;
-   - the converter: the upload box, which posts to /api/vectorize and shows the SVG as it is built.
-   The examples come from cases.js (window.CASES), written by website/build_cases.py. */
+   - the try box: an image dropped or chosen there opens in the studio (studio.html), where it is converted.
+   The examples come from cases.js (window.CASES), written by website/build_cases.py from examples/manifest.json. */
 (() => {
   "use strict";
   const $ = (selector, root = document) => root.querySelector(selector);
@@ -14,7 +14,7 @@
   // Readable names for the data-shape values (or element names) the converter writes.
   const SHAPE_NAME = { circle: "circle", ellipse: "ellipse", rect: "rectangle", rounded_rect: "rounded rectangle", polygon: "polygon", path: "curve", patch: "patch" };
   const KIND_NAME = { mono: "One-colour icon", lineart: "Line art", layered: "Colour art" };
-  const LEVEL_NAME = { emoji: "Emoji", mono: "One colour", icon: "Icon", upload: "Your image" };
+  const LEVEL_NAME = window.CASE_GROUPS || {};
   const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
   const capitalize = text => text.replace(/^./, ch => ch.toUpperCase());
 
@@ -168,7 +168,7 @@
 
   // ---------- hero: raster -> trace -> fill -> layers ----------
   async function playHero() {
-    const ids = ["emoji_1f600", "emoji_1f3ae", "emoji_1f3c4-1f3fd", "mono_1f6b2", "emoji_1f6a3-200d-2642-fe0f"];
+    const ids = ["sunrise", "rocket", "coffee", "plane", "sailboat"];
     const sequence = ids.map(id => CASES.find(example => example.id === id)).filter(Boolean);
     if (!sequence.length) return;
     const stack = $("#stack"), pix = $("#pix"), pixSmall = $("#pix-small"), anchors = $("#anchors"), phaseItems = $$("#phase li");
@@ -383,27 +383,7 @@
     if (download.href.startsWith("blob:")) URL.revokeObjectURL(download.href);
     download.href = URL.createObjectURL(new Blob([text], { type: "image/svg+xml" }));
     download.download = `${viewer.example.id}.svg`;
-    $("#open-studio").href = viewer.example.level === "upload" ? "studio.html" : `studio.html?example=${encodeURIComponent(viewer.example.id)}`;
-  }
-
-  // An uploaded result goes to the studio through IndexedDB (the record the studio restores on load).
-  async function openUploadInStudio(example) {
-    try {
-      const input = await (await fetch(example.input)).blob();
-      await new Promise((resolve, reject) => {
-        const open = indexedDB.open("unflatten-studio", 1);
-        open.onupgradeneeded = () => open.result.createObjectStore("ws");
-        open.onerror = () => reject(open.error);
-        open.onsuccess = () => {
-          const tx = open.result.transaction("ws", "readwrite");
-          tx.objectStore("ws").put({ name: `${example.title}.png`, input, originalInput: input, svg: example.ours_svg, original: example.ours_svg,
-            result: example.meta, view: "svg", bg: "checker", mode: "auto", savedAt: Date.now() }, "current");
-          tx.oncomplete = resolve;
-          tx.onerror = () => reject(tx.error);
-        };
-      });
-    } catch (e) { /* the studio still opens, empty */ }
-    location.href = "studio.html";
+    $("#open-studio").href = `studio.html?example=${encodeURIComponent(viewer.example.id)}`;
   }
 
   const EYE_ON = `<svg viewBox="0 0 16 16"><path d="M1 8s2.5-5 7-5 7 5 7 5-2.5 5-7 5-7-5-7-5z"/><circle cx="8" cy="8" r="2"/></svg>`;
@@ -513,11 +493,6 @@
     $("#t-build").addEventListener("click", replayBuild);
     $("#wipe").addEventListener("input", e => artboard.style.setProperty("--wipe", `${e.target.value}%`));
     $("#copy-svg").addEventListener("click", e => copyToClipboard(e.currentTarget, viewer.example.ours_svg));
-    $("#open-studio").addEventListener("click", e => {
-      if (viewer.example.level !== "upload") return;
-      e.preventDefault();
-      openUploadInStudio(viewer.example);
-    });
     // code tabs, with arrow-key navigation between them
     const tabs = $$('.tabs [role="tab"]');
     const showTab = tab => tabs.forEach(other => {
@@ -558,155 +533,43 @@
     }
   }
 
-  // ---------- converter (needs website/serve.py or the hosted API) ----------
-  // API_BASE comes from config.js: empty means the same server as the page, otherwise a hosted converter.
-  const API_BASE = String(window.UNFLATTEN_API || "").replace(/\/+$/, "");
-  const api = path => API_BASE ? `${API_BASE}/api/${path}` : `api/${path}`;
-
-  async function setUpConverter() {
-    const drop = $("#drop"), input = $("#file");
-    // Everything about an upload is shown inside the drop box: idle, busy (progress and the SVG so far), done, error.
-    function setState(state, title, sub, hint = "") {
-      drop.dataset.state = state;
-      $("#drop-title").textContent = title;
-      $("#drop-sub").textContent = sub;
-      $("#drop-hint").textContent = hint;
-      if (state !== "busy") { $("#drop-bar").style.width = "0"; }
-    }
-    const setProgressText = text => { $("#drop-sub").textContent = text; };
-    const client = window.UnflattenJobs.create({ base: API_BASE });
-    const online = Boolean((API_BASE || location.protocol.startsWith("http")) && await client.health());
-    if (!online) {
-      drop.classList.add("disabled");
-      input.disabled = true;
-      $("#offline").hidden = false;
-      $("#modes").classList.add("off");
-      $("#drop-title").textContent = "Runs on your machine";
-      $("#drop-sub").textContent = "Start the local converter to upload.";
-      return;
-    }
-
-    // Big photos are scaled down in the browser first: the converter works at about 1000 px anyway, and hosted
-    // servers refuse uploads over 4.5 MB before the converter even sees them.
-    async function shrink(file, side = 1600) {
-      if (file.size <= 1.5 * 1024 * 1024) return file;
-      try {
-        const bitmap = await createImageBitmap(file);
-        const scale = Math.min(1, side / Math.max(bitmap.width, bitmap.height));
-        const canvas = document.createElement("canvas");
-        canvas.width = Math.round(bitmap.width * scale);
-        canvas.height = Math.round(bitmap.height * scale);
-        canvas.getContext("2d").drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-        // formats that can be transparent stay PNG (a JPEG would lose the transparency, and with it white icons)
-        const type = file.type === "image/jpeg" || file.type === "image/bmp" ? "image/jpeg" : "image/png";
-        let blob = await new Promise(resolve => canvas.toBlob(resolve, type, 0.92));
-        if (blob && blob.size > 4 * 1024 * 1024) blob = await new Promise(resolve => canvas.toBlob(resolve, "image/jpeg", 0.9));
-        return blob && blob.size < file.size ? blob : file;
-      } catch (e) { return file; }
-    }
-
-    // Shows one update from the job client: the converter's real status line, elapsed time, the SVG so far.
-    // The bar only fills when the converter reports "layer i of n"; otherwise it is an indeterminate stripe.
-    function progressView() {
-      const live = $("#drop-live"), liveImage = $("img", live), bar = $("#drop-bar"), track = bar.parentElement;
-      let previewUrl = null, lastPreview = null, elapsed = 0, base = Date.now(), text = "Uploading";
-      const show = () => setProgressText(`${text} · ${Math.round(elapsed + (Date.now() - base) / 1000)} s`);
-      const ticker = setInterval(show, 1000);
-      track.classList.add("indeterminate");
-      const PHASE_TEXT = { uploading: "Uploading", queued: "Waiting in the queue", reconnecting: "Reconnecting", offline: "You are offline. Waiting for the connection", resubmitting: "Sending the image again" };
-      return {
-        update(u) {
-          if (u.phase === "processing") {
-            text = u.stage || "Working";
-            if (typeof u.elapsed === "number") { elapsed = u.elapsed; base = Date.now(); }
-          } else if (PHASE_TEXT[u.phase]) {
-            text = u.note && u.phase !== "uploading" ? u.note : PHASE_TEXT[u.phase];
-            if (u.phase === "queued" && u.position > 0) text = `Waiting in the queue (${u.position} ahead)`;
-          }
-          const layers = /layer (\d+) of (\d+)/.exec(u.stage || "");
-          track.classList.toggle("indeterminate", !layers);
-          bar.style.width = layers ? `${Math.round(100 * layers[1] / layers[2])}%` : "";
-          if (u.preview && u.preview !== lastPreview) {
-            lastPreview = u.preview;
-            if (previewUrl) URL.revokeObjectURL(previewUrl);
-            previewUrl = URL.createObjectURL(new Blob([u.preview], { type: "image/svg+xml" }));
-            liveImage.src = previewUrl;
-          }
-          show();
-        },
-        done() { clearInterval(ticker); track.classList.remove("indeterminate"); if (previewUrl) URL.revokeObjectURL(previewUrl); },
+  // ---------- try box: an image dropped or chosen here opens in the studio, where it is converted ----------
+  // The studio restores its workspace from IndexedDB "unflatten-studio" on load, so the image is written there first.
+  function saveToStudio(file) {
+    return new Promise((resolve, reject) => {
+      const open = indexedDB.open("unflatten-studio", 1);
+      open.onupgradeneeded = () => open.result.createObjectStore("ws");
+      open.onerror = () => reject(open.error);
+      open.onsuccess = () => {
+        const tx = open.result.transaction("ws", "readwrite");
+        tx.objectStore("ws").put({ name: file.name || "image.png", input: file, originalInput: file, view: "original", bg: "checker",
+          mode: "auto", savedAt: Date.now() }, "current");
+        tx.oncomplete = resolve;
+        tx.onerror = () => reject(tx.error);
       };
+    });
+  }
+
+  function setUpTry() {
+    const drop = $("#drop"), input = $("#file");
+    if (!drop || !input) return;
+    const show = (state, title, sub) => { drop.dataset.state = state; $("#drop-title").textContent = title; $("#drop-sub").textContent = sub; };
+    async function openInStudio(file) {
+      if (!file || !file.type.startsWith("image/")) { show("error", "That file is not an image", "Choose a PNG, JPG or WebP."); return; }
+      if (file.size > 25 * 1024 * 1024) { show("error", "That image is too big", "It is over 25 MB. Choose a smaller one."); return; }
+      show("busy", "Opening the studio", file.name);
+      try { await saveToStudio(file); } catch (e) { /* the studio still opens, empty */ }
+      location.href = "studio.html";
     }
-
-    function addResult(name, inputUrl, result) {
-      const id = `upload_${Date.now()}`;
-      CASES.unshift({ id, title: name.replace(/\.[^.]+$/, "").slice(0, 28), level: "upload", kind: result.kind, input: inputUrl, ours_svg: result.svg,
-        meta: { kind: result.kind, layers: result.layers, shapes: result.shapes, colours: result.colours, sec: result.sec } });
-      $$(".filters button").forEach(button => button.setAttribute("aria-pressed", String(button.dataset.level === "all")));
-      renderThumbs();
-      select(id);
-    }
-
-    const again = "Drop another image here or click to choose one.";
-    // Runs one conversion (new, or resumed after a reload) and shows it in the drop box.
-    async function runConversion(name, blob, start) {
-      const live = $("#drop-live"), preview = URL.createObjectURL(blob);
-      $("img", live).src = preview;  // the upload itself, until the first partial SVG arrives
-      live.hidden = false;
-      const durable = Boolean((await client.health() || {}).jobs);
-      setState("busy", `Converting ${name}`, "Uploading", "Icons take a few seconds, detailed images and photos up to four minutes." +
-        (durable ? " You can leave or reload this page; the job keeps running." : " Keep this page open until it finishes. If it reloads, the conversion starts again from your image."));
-      drop.classList.add("busy");
-      input.disabled = true;
-      const view = progressView(), cancelButton = $("#drop-cancel");
-      cancelButton.hidden = false;
-      cancelButton.onclick = e => { e.preventDefault(); e.stopPropagation(); cancelButton.textContent = "Cancelling"; client.cancel(); };
-      let ok = false;
-      try {
-        const result = await start(update => view.update(update));
-        if (!result) { setState("idle", "Drop an image or choose one", "PNG, JPG or WebP. Big photos are scaled down first."); return; }
-        addResult(name, preview, result);
-        ok = true;
-        setState("done", `${KIND_NAME[result.kind] || "Done"}: ${result.layers} layer${result.layers === 1 ? "" : "s"}, ${result.shapes} shape${result.shapes === 1 ? "" : "s"} in ${result.sec} s`,
-          `${name} is ready below.`, again);
-        $("#examples").scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth" });
-      } catch (e) {
-        if (e instanceof window.UnflattenJobs.Cancelled) setState("idle", "Conversion cancelled", "Drop an image here or click to choose one.");
-        else setState("error", `Could not convert ${name}`, e.message, again);
-      } finally {
-        view.done();
-        cancelButton.hidden = true;
-        cancelButton.textContent = "Cancel";
-        drop.classList.remove("busy");
-        input.disabled = false;
-        input.value = "";
-        live.hidden = true;
-        $("img", live).removeAttribute("src");
-        if (!ok) URL.revokeObjectURL(preview);
-      }
-    }
-
-    async function convertFile(file) {
-      if (!file || !file.type.startsWith("image/")) { setState("error", "That file is not an image", "Choose a PNG, JPG or WebP.", again); return; }
-      if (file.size > 25 * 1024 * 1024) { setState("error", "That image is too big", "It is over 25 MB. Choose a smaller one.", again); return; }
-      const mode = (document.querySelector('input[name="mode"]:checked') || {}).value || "auto";
-      const body = await shrink(file);
-      await runConversion(file.name, body, onUpdate => client.convert({ blob: body, name: file.name, mode }, onUpdate));
-    }
-
-    // A conversion that was still running when the page was closed or reloaded continues here.
-    const saved = await client.saved();
-    if (saved && (saved.jobId || saved.pending) && !saved.result) runConversion(saved.name, saved.blob, onUpdate => client.resume(onUpdate));
-
-    input.addEventListener("change", () => convertFile(input.files[0]));
+    input.addEventListener("change", () => openInStudio(input.files[0]));
     ["dragenter", "dragover"].forEach(type => drop.addEventListener(type, e => { e.preventDefault(); drop.classList.add("over"); }));
     ["dragleave", "drop"].forEach(type => drop.addEventListener(type, e => { e.preventDefault(); drop.classList.remove("over"); }));
-    drop.addEventListener("drop", e => convertFile(e.dataTransfer.files[0]));
+    drop.addEventListener("drop", e => openInStudio(e.dataTransfer.files[0]));
   }
 
   renderThumbs();
   wireControls();
-  if (CASES.length) select((CASES.find(example => example.id === "emoji_1f3c4-1f3fd") || CASES[0]).id);
-  setUpConverter();
+  if (CASES.length) select((CASES.find(example => example.id === "lighthouse") || CASES[0]).id);
+  setUpTry();
   playHero();
 })();

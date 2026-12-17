@@ -1210,7 +1210,7 @@
 
   // ---------------------------------------------------------------- start
   function renderExamples() {
-    const picks = (window.CASES || []).filter(c => ["emoji_1f3c4-1f3fd", "medium_occ_0000", "high_occ_0123", "mono_1f6b2", "simple_val_00424", "high_val_01493", "emoji_1f600", "high_occ_0170"].includes(c.id));
+    const picks = ["sunrise", "lighthouse", "rocket", "coffee", "cactus", "camera", "plane", "house"].map(id => (window.CASES || []).find(c => c.id === id)).filter(Boolean);
     $("#ex-row").innerHTML = picks.map(c => `<button class="ex" data-id="${esc(c.id)}"><img src="cases/${esc(c.id)}/input.png" alt="" loading="lazy"><span>${esc(c.title)}</span></button>`).join("");
     $$("#ex-row .ex").forEach(b => b.addEventListener("click", () => openExample(window.CASES.find(c => c.id === b.dataset.id))));
   }
@@ -1248,7 +1248,7 @@
       setEmpty(false);
       setView(saved.view || (S.svg ? "svg" : "original"));
       fit();
-      chip("idle", "Workspace restored");
+      chip("idle", saved.svg ? "Workspace restored" : "Ready to convert");
     }
     if (pending && (pending.jobId || pending.pending) && !pending.result) {
       if (!S.input || pending.name !== S.name) { await setInput(pending.blob, pending.name); removeSvg(); setEmpty(false); setView("original"); fit(); }

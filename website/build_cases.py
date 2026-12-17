@@ -1,18 +1,19 @@
-"""Build the example set of the project page: website/cases/ and website/cases.js.
+"""Build the example gallery of the website: website/cases/ and website/cases.js.
 
-    venv/Scripts/python.exe website/build_cases.py
+    venv/Scripts/python.exe website/build_cases.py           # convert new or changed examples
+    venv/Scripts/python.exe website/build_cases.py --force   # convert every example again
 
-The examples come from two sources:
+The examples are listed in examples/manifest.json. Each one is original artwork drawn for this project
+(examples/art/*.svg). The artwork is rendered to a 512 px PNG and converted by src/semantic/convert.py, exactly like
+an upload, with the mode the manifest names. Nothing in the gallery comes from another project or a test set.
 
-1. Designer icons, copied from the SVG gallery (data/results/svg_gallery, real designer SVGs).
-2. Emoji and icons from Twemoji (CC-BY 4.0) in data/raw/emoji_dev, converted with src/semantic/convert.py exactly
-   like an upload. A converted case is cached; delete its folder to convert it again.
-
-Each case gets a folder under website/cases/ (input.png, ours.svg) and an entry in website/cases.js, which the
-page reads as window.CASES.
+Each example gets a folder under website/cases/ (input.png, ours.svg, meta.json) and an entry in website/cases.js,
+which the page reads as window.CASES. A converted example is cached: it is converted again only when its artwork or
+mode changes (meta.json keeps a hash of both), or with --force. Folders of examples no longer in the manifest are
+removed.
 """
 
-import io
+import hashlib
 import json
 import os
 import re
@@ -21,44 +22,9 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
-SRC = os.path.join(ROOT, "data", "results", "svg_gallery")
+EXAMPLES = os.path.join(ROOT, "examples")
 DST = os.path.join(ROOT, "website", "cases")
-EMOJI = os.path.join(ROOT, "data", "raw", "emoji_dev", "src", "assets", "svg")
-# Display titles for the gallery scenes, by scene name.
-TITLES = {
-    "occ_0155": "Heart badge",
-    "val_01674": "Diamond button",
-    "occ_0133": "Soft blobs",
-    "val_00424": "Idea bulb",
-    "occ_0003": "Exit sign",
-    "occ_0094": "Target and cursor",
-    "occ_0027": "Upload",
-    "occ_0140": "Flag",
-    "occ_0000": "Podium",
-    "occ_0161": "Coin",
-    "val_01599": "TV badge",
-    "val_02030": "Shield",
-    "val_00759": "Small badge",
-    "val_01493": "Medal",
-    "occ_0123": "Magic hat",
-    "val_00777": "Donkey",
-    "occ_0170": "Open book",
-    "occ_0083": "Bunting",
-}
-SKIP = {"occ_0174", "occ_0179"}  # real brand logos (card issuer, broadcaster): kept out of a public page
-# Twemoji cases as (file name, title, colour to recolour every fill to, or None to keep the colours).
-EXTRAS = [
-    ("1f600", "Grinning face", None),
-    ("1f3ae", "Game controller", None),
-    ("1f3c4-1f3fd", "Surfer", None),
-    ("1f9d1-200d-1f9bd-200d-27a1-fe0f", "Wheelchair", None),
-    ("1f6a3-200d-2642-fe0f", "Rowing", None),
-    ("1f6b2", "Bicycle glyph", "#0057b8"),
-    ("2764", "Heart", None),
-    ("1f3ae", "Controller silhouette", "#1d1d1f"),
-]
-# Order of the case groups on the page.
-LEVEL = {"emoji": 0, "mono": 1, "icon": 2}
+SIZE = 512
 
 
 def _read_text(path):
@@ -73,94 +39,63 @@ def _shapes(svg):
     return dict(sorted(counts.items()))
 
 
-def gallery():
-    """Copy the designer icons from the SVG gallery into website/cases/ and return their case entries."""
-    cases = []
-    for scene_dir in sorted(os.listdir(SRC)):
-        src_path = os.path.join(SRC, scene_dir)
-        if not os.path.isdir(src_path) or not os.path.exists(os.path.join(src_path, "result.svg")):
-            continue
-        with open(os.path.join(src_path, "stats.json")) as f:
-            stats = json.load(f)
-        if stats["name"] in SKIP:
-            continue
-        out_dir = os.path.join(DST, scene_dir)
-        os.makedirs(out_dir, exist_ok=True)
-        shutil.copy(os.path.join(src_path, "target.png"), os.path.join(out_dir, "input.png"))
-        shutil.copy(os.path.join(src_path, "result.svg"), os.path.join(out_dir, "ours.svg"))
-        # The page shows no vtracer comparison: remove any stale vtracer.svg in the case folder.
-        vtracer_svg = os.path.join(out_dir, "vtracer.svg")
-        if os.path.exists(vtracer_svg):
-            os.remove(vtracer_svg)
-        svg = _read_text(os.path.join(out_dir, "ours.svg"))
-        cases.append(
-            {
-                "id": scene_dir,
-                "title": TITLES.get(stats["name"], stats["name"]),
-                "level": "icon",
-                "kind": "layered",
-                "gt_shapes": stats["n_shapes"],
-                "shapes": _shapes(svg),
-            }
-        )
-    return cases
-
-
-def extras():
-    """Convert the Twemoji cases (cached in their folders) and return their case entries."""
+def build_one(entry, force):
+    """Render and convert one manifest entry (unless cached) and return its case entry for cases.js."""
     import cairosvg
-    from PIL import Image
 
     from src.semantic.convert import convert
 
-    cases = []
-    for name, title, ink in EXTRAS:
-        emoji_svg = os.path.join(EMOJI, name + ".svg")
-        case_id = ("mono_" if ink else "emoji_") + name
-        out_dir = os.path.join(DST, case_id)
-        meta_path = os.path.join(out_dir, "meta.json")
-        if not os.path.exists(meta_path) and not os.path.exists(emoji_svg):
-            continue
-        os.makedirs(out_dir, exist_ok=True)
-        if not os.path.exists(meta_path):
-            source = _read_text(emoji_svg)
-            if ink:
-                source = re.sub(r'fill="#[0-9A-Fa-f]{3,6}"', f'fill="{ink}"', source)
-            png = cairosvg.svg2png(bytestring=source.encode(), output_width=512, output_height=512)
-            Image.open(io.BytesIO(png)).save(os.path.join(out_dir, "input.png"))
-            result = convert(png)
-            with open(os.path.join(out_dir, "ours.svg"), "w", encoding="utf-8") as f:
-                f.write(result.pop("svg"))
-            with open(meta_path, "w") as f:
-                json.dump(result, f, indent=1)
-            print("converted", case_id, result["kind"], result["layers"], "layers", result["sec"], "s")
+    art = _read_text(os.path.join(EXAMPLES, entry["art"]))
+    key = hashlib.sha256(f"{entry['mode']}\n{art}".encode()).hexdigest()[:16]
+    out_dir = os.path.join(DST, entry["id"])
+    meta_path = os.path.join(out_dir, "meta.json")
+    meta = None
+    if os.path.exists(meta_path) and not force:
         with open(meta_path) as f:
             meta = json.load(f)
-        svg = _read_text(os.path.join(out_dir, "ours.svg"))
-        cases.append(
-            {
-                "id": case_id,
-                "title": title,
-                "level": "mono" if meta["kind"] == "mono" else "emoji",
-                "kind": meta["kind"],
-                "gt_shapes": None,
-                "shapes": _shapes(svg),
-                "meta": {k: meta[k] for k in ("kind", "layers", "shapes", "colours", "sec")},
-            }
-        )
-    return cases
+        if meta.get("source_key") != key:
+            meta = None
+    if meta is None:
+        os.makedirs(out_dir, exist_ok=True)
+        png = cairosvg.svg2png(bytestring=art.encode(), output_width=SIZE, output_height=SIZE)
+        with open(os.path.join(out_dir, "input.png"), "wb") as f:
+            f.write(png)
+        result = convert(png, mode=entry["mode"])
+        with open(os.path.join(out_dir, "ours.svg"), "w", encoding="utf-8") as f:
+            f.write(result.pop("svg"))
+        meta = {k: v for k, v in result.items() if isinstance(v, (str, int, float, bool, type(None)))}
+        meta["source_key"] = key
+        with open(meta_path, "w") as f:
+            json.dump(meta, f, indent=1)
+        print(f"converted {entry['id']}: {meta['kind']}, {meta['layers']} layers, {meta['sec']} s")
+    svg = _read_text(os.path.join(out_dir, "ours.svg"))
+    return {
+        "id": entry["id"],
+        "title": entry["title"],
+        "level": entry["group"],
+        "kind": meta["kind"],
+        "shapes": _shapes(svg),
+        "meta": {k: meta[k] for k in ("kind", "layers", "shapes", "colours", "sec") if k in meta},
+        "ours_svg": svg,
+    }
 
 
 def main():
+    force = "--force" in sys.argv
+    with open(os.path.join(EXAMPLES, "manifest.json"), encoding="utf-8") as f:
+        manifest = json.load(f)
     os.makedirs(DST, exist_ok=True)
-    cases = gallery() + extras()
-    cases.sort(key=lambda c: (LEVEL.get(c["level"], 9), c["gt_shapes"] or 0, c["id"]))
-    # Inline the SVG text so the page also works when opened straight from disk (file://).
-    for case in cases:
-        case["ours_svg"] = _read_text(os.path.join(DST, case["id"], "ours.svg"))
+    keep = {entry["id"] for entry in manifest["examples"]}
+    for name in os.listdir(DST):
+        if name not in keep and os.path.isdir(os.path.join(DST, name)):
+            shutil.rmtree(os.path.join(DST, name))
+            print("removed", name)
+    cases = [build_one(entry, force) for entry in manifest["examples"]]
     with open(os.path.join(ROOT, "website", "cases.js"), "w", encoding="utf-8") as f:
-        f.write("// generated by website/build_cases.py\nwindow.CASES = " + json.dumps(cases) + ";\n")
-    print(f"{len(cases)} cases -> website/cases/")
+        f.write("// generated by website/build_cases.py from examples/manifest.json\n")
+        f.write("window.CASE_GROUPS = " + json.dumps(manifest["groups"]) + ";\n")
+        f.write("window.CASES = " + json.dumps(cases) + ";\n")
+    print(f"{len(cases)} examples -> website/cases/")
 
 
 if __name__ == "__main__":

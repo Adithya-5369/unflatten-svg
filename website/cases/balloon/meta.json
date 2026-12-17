@@ -1,0 +1,23 @@
+{
+ "kind": "layered",
+ "detected": "layered",
+ "style": "flat",
+ "sec": 18.17,
+ "width": 512,
+ "height": 512,
+ "cropped": null,
+ "transparent": true,
+ "motifs": 0,
+ "copies": 0,
+ "repeats": 0,
+ "repeat_copies": 0,
+ "cleaned": "denoised at 1/3",
+ "quality": "full",
+ "detail": "normal",
+ "photo": null,
+ "layers": 3,
+ "shapes": 8,
+ "colours": 7,
+ "bytes": 7744,
+ "source_key": "8c13b2d9a4e6343b"
+}

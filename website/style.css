@@ -219,7 +219,7 @@ main > section, .foot { max-width: var(--max); margin: 0 auto; padding-left: var
 .drop input { position: absolute; width: 1px; height: 1px; opacity: 0; }
 .drop:focus-within { outline: 2px solid var(--blue); outline-offset: 3px; }
 .drop-icon { width: 46px; height: 46px; padding: 11px; border-radius: 14px; background: var(--blue-soft); fill: none; stroke: var(--blue); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; margin-bottom: 10px; }
-.drop-title { font-weight: 500; font-size: 19px; letter-spacing: -0.01em; }
+.drop-title { font-weight: 500; font-size: 19px; letter-spacing: -0.01em; text-align: center; }
 .drop-sub { color: var(--ink-3); font-size: 14px; text-align: center; max-width: 560px; }
 .drop.disabled { cursor: default; }
 /* the drop box shows one icon per state (data-state is set by app.js) */
@@ -427,3 +427,11 @@ main > section, .foot { max-width: var(--max); margin: 0 auto; padding-left: var
 @media (prefers-reduced-motion: reduce) { .drop-bar.indeterminate i { animation: none; width: 100% !important; opacity: .45; } }
 .drop-cancel { margin-top: 10px; padding: 6px 14px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: inherit; font: inherit; font-size: 14px; cursor: pointer; }
 .drop-cancel:hover { border-color: #e5484d; color: #c62a2f; }
+/* try section: the drop box opens the studio; the card beside it says what the studio does */
+.studio-card { display: grid; align-content: space-between; gap: 22px; padding: 26px; border-radius: var(--r-xl); background: var(--surface); border: 1px solid var(--line); width: 320px; }
+.studio-card ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 14px; }
+.studio-card li { position: relative; padding-left: 26px; font-size: 15px; color: var(--ink-2); line-height: 1.5; }
+.studio-card li::before { content: ""; position: absolute; left: 0; top: .45em; width: 10px; height: 10px; border-radius: 3px; border: 2px solid var(--blue); }
+.studio-card .btn { justify-self: start; }
+.drop[data-state="busy"] .drop-icon.i-idle { display: block; }
+@media (max-width: 680px) { .studio-card { width: auto; } }

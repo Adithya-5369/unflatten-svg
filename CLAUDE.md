@@ -7,13 +7,15 @@ Raster image to editable, layered SVG on a CPU. Site: https://unflatten-svg.verc
   Routes: mono, lineart, layered, photo (`src/semantic/photo/`). Do not rewrite the engine for UI work.
 - `src/service/jobs.py`: durable job queue (SQLite plus worker threads). Contract: `docs/jobs.md`.
 - `website/`: static site, vanilla JS, no build step, no dependencies.
-  - `index.html`/`app.js`/`style.css`: landing page. `extras.js`: extra sections.
+  - `index.html`/`app.js`/`style.css`: landing page. It does not convert: its buttons and drop box open the studio
+    (a dropped image is handed over through IndexedDB `unflatten-studio`). `extras.js`: extra sections.
   - `jobs-client.js`: conversion client (job API or NDJSON stream fallback, IndexedDB recovery).
   - `studio.html`/`studio.js`/`studio.css`: the editor (canvas views, layer tree, inspector, history, export).
     Its workspace is in IndexedDB `unflatten-studio`. `?example=<case id>` opens a precomputed example.
   - `svg-tools.js`: sanitize untrusted SVG (allowlist), id scoping (`ufs-` prefix on the page, removed on
     export), optimize, single-layer SVG, PNG, ZIP writer.
-  - `cases.js` + `cases/`: precomputed examples, written by `website/build_cases.py`.
+  - `cases.js` + `cases/`: precomputed examples, written by `website/build_cases.py` from `examples/manifest.json`.
+    Examples are original artwork in `examples/art/` (never test-set or third-party images), converted by the engine.
   - `serve.py`: local and Docker server (static files, `/api/vectorize`, `/api/jobs`).
 - `api/`: Vercel Python functions (`vectorize.py` streams; there is no durable job API on Vercel).
   The public site runs on Vercel only. Hugging Face Docker Spaces need PRO since July 2026, so they are not used.
@@ -30,5 +32,7 @@ Raster image to editable, layered SVG on a CPU. Site: https://unflatten-svg.verc
   Keep it there. Keep heavy dependencies out of `requirements.txt` (Vercel limit is 500 MB).
 - The UI shows only real progress (converter status lines, "layer i of n"). Never show invented percentages.
 - Example outputs must come from this engine. Never show another project's output or copyrighted art as ours.
+- The project is not open source (all rights reserved, see `LICENSE`). Do not call it open source anywhere, and do
+  not add a citation block.
 - The landing page design is fixed: no pills, no eyebrow labels, no CTA band.
 - Commits: author Adithya-5369 with the GitHub noreply email. No co-author or tool attribution lines.

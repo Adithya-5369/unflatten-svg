@@ -1,0 +1,16 @@
+<svg data-generator="progressive-layered-svg" data-kind="layered" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <circle cx="256" cy="276" r="170" id="shape_0" data-amodal="background_convex" data-shape="circle" fill="#bfe6f5"/>
+  <g id="blue_shapes" data-role="object" data-object="blue_shapes">
+    <rect x="166" y="96" width="180" height="34" rx="17" id="shape_3" data-shape="rounded_rect" fill="#8fb8c9"/>
+    <path id="shape_4" data-amodal="bridge" d="M182.1 453.5C180.2 452.8 182.2 451.8 179.5 451.9 172.2 452.2 173.2 447.4 168.3 443.8 169.2 441.9 172.7 438.8 173.9 435.5 176.2 428.8 178.1 384.4 171.5 382 167.7 380.7 166.7 380.9 162.5 381 151.5 381.2 153.5 417.5 154.1 425.5 154.4 429.5 156.2 437.1 156 440.5 155.6 446.1 147.8 447.9 145.1 443.5 143.5 440.8 142.8 431.1 142.2 427.5 142 425.8 139.4 423.1 139.4 422.5 139.4 403.6 144.1 380.3 150 362.5 151.3 358.8 156.2 350.8 158 346.5L159.7 344.5C160.4 342.9 165.1 335.8 166.5 335 174.2 330.6 177.4 339.4 176 346.2 178 351.5 174.2 347.8 176 349.5 177.2 350.7 177.6 349.5 178 350.5 179.7 355.1 180.3 359.6 181 364.5L184 372.5 187 386.5 187.3 392.5C190.4 410.5 186.8 435.5 182.5 452.9L182.5 451.6Z" fill="#2a9d8f"/>
+    <polygon points="352.5,343.3 347.2,342.9 316,315.3 315.6,287.6 349.3,260.8" id="shape_5" data-shape="polygon" fill="#f08c2e"/>
+    <path d="M171.6 447.7C140.6 438.5 155.4 379.1 165.4 358.2 178.8 385.3 178.2 418.7 171.6 447.7Z" fill-rule="evenodd" id="shape_6" data-shape="path" fill="#7cc8e8"/>
+    <path d="M181 452.5 180.3 451.5C199.1 434.1 176.8 335.9 171.5 334.1 155.2 328.7 134.6 410.8 142 425.6L141.5 424.7C106.7 393.4 86.3 348.3 86 300 117.2 299.8 153.4 300.3 181.5 299.8 199.7 366.1 276.6 333.9 316.7 312.2 326.5 321.9 339.7 330.5 350 340L350 300 426 300C424.4 426.3 295.3 507.3 180.7 452.5Z" fill-rule="evenodd" id="shape_1" data-shape="path" fill="#7cc8e8"/>
+    <ellipse cx="250" cy="299.9" rx="44.1" ry="70.1" transform="rotate(90 250 299.9)" id="shape_2" data-shape="ellipse" fill="#ff9f43"/>
+    <circle cx="222" cy="290" r="8.9" id="shape_8" data-shape="circle" fill="#1d3557"/>
+  </g>
+  <g id="white_shapes" data-role="object" data-object="white_shapes">
+    <circle cx="330" cy="200" r="11.9" id="shape_7" data-shape="circle" fill="#fff"/>
+    <circle cx="350" cy="160" r="8.1" id="shape_9" data-shape="circle" fill="#fff"/>
+  </g>
+</svg>
