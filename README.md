@@ -3,7 +3,7 @@
 **Images back into the layers they were drawn with.** Upload an icon, emoji, logo or drawing; get an SVG a designer
 could have made: real geometric shapes, hidden parts drawn whole, every layer named and in back-to-front order.
 
-[Live demo](https://unflatten-svg.vercel.app) · [Website](https://adithya-5369.github.io/unflatten-svg/) · [Architecture](docs/ARCHITECTURE.md) · [Results](docs/RESULTS.md) · [Code](#inference) · [Host it](deploy/README.md) · [Contribute](CONTRIBUTING.md) · [Citation](#citation)
+[Live demo](https://unflatten-svg.vercel.app) · [Website](https://adithya-5369.github.io/unflatten-svg/) · [Architecture](docs/ARCHITECTURE.md) · [Results](docs/RESULTS.md) · [Code](#inference) · [Host it](deploy/README.md) · [Contribute](CONTRIBUTING.md) · [License](#license)
 
 ![Architecture](docs/architecture_final.png)
 
@@ -121,19 +121,14 @@ python -m src.evaluation.underdraw_protocol run --variants ours_pro,vtracer
 | `website/` | project page and local server |
 | `docs/` | architecture figure (and its generator), results log |
 
-## Citation
-
-```bibtex
-@misc{progressivelayeredsvg2026,
-  title  = {Progressive Layered SVG Generation with Rendering-Aware
-            Feedback for Editable Vector Graphics},
-  author = {B.Tech Major Project Team, NIT Andhra Pradesh},
-  year   = {2026},
-  url    = {https://github.com/Adithya-5369/unflatten-svg}
-}
-```
-
 ## Acknowledgements
 
-Benchmark scenes from SVG-Stack (StarVector); emoji from Twemoji (CC-BY 4.0), FXEmoji (CC-BY 4.0), EmojiOne 2
+The website examples are original artwork drawn for this project (`examples/`). The benchmarks used scenes from
+SVG-Stack (StarVector); emoji from Twemoji (CC-BY 4.0), FXEmoji (CC-BY 4.0), EmojiOne 2
 (CC-BY 4.0), Fluent Emoji (MIT) and Noto Emoji (Apache 2.0). Baselines: VTracer and Open Vectorizer.
+
+## License
+
+Not open source. Copyright (c) 2026 Adithya-5369. All rights reserved. The code is public so it can be read and
+reviewed. Using, copying, changing or redistributing it, in whole or in part, needs written permission from the
+author: ask through a GitHub issue. See [LICENSE](LICENSE).
