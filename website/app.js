@@ -330,7 +330,9 @@
   }
 
   // ---------- examples gallery: a grid of cards; hover shows the input, a click opens the example in the studio ----------
-  const GALLERY_FIRST = 8;  // cards shown under "All" before "Show all"
+  const GALLERY_FIRST = 9;  // cards shown under "All" before "Show all" (three full rows of three)
+  // the first cards under "All": a mix of kinds, so the first rows already show posters and paintings
+  const FEATURED = ["sour_candy", "sunrise", "deer", "birthday", "rocket", "halloween_night", "coffee", "trick_or_treat", "camera"];
 
   function exampleCard(example) {
     const li = document.createElement("li"), link = document.createElement("a"), art = document.createElement("span");
@@ -339,16 +341,19 @@
     link.href = `studio.html?example=${encodeURIComponent(example.id)}`;
     link.setAttribute("aria-label", `${example.title}: open in the studio`);
     art.className = "ex-art";
-    const svgImage = new Image(), inputImage = new Image();
-    svgImage.className = "ex-svg";
-    svgImage.src = `cases/${example.id}/ours.svg`;
-    inputImage.className = "ex-in";
-    inputImage.src = example.input;
-    [svgImage, inputImage].forEach(image => { image.alt = ""; image.loading = "lazy"; image.decoding = "async"; });
-    const tag = document.createElement("span");
-    tag.className = "ex-tag";
-    tag.setAttribute("aria-hidden", "true");
-    art.append(svgImage, inputImage, tag);
+    // input and output side by side, each labelled
+    [["Input", example.input], ["SVG", `cases/${example.id}/ours.svg`]].forEach(([label, src]) => {
+      const pane = document.createElement("span"), image = new Image(), tag = document.createElement("span");
+      pane.className = "ex-pane";
+      image.src = src;
+      image.alt = `${example.title}, ${label === "SVG" ? "converted SVG" : "input image"}`;
+      image.loading = "lazy";
+      image.decoding = "async";
+      tag.className = "ex-tag";
+      tag.textContent = label;
+      pane.append(image, tag);
+      art.append(pane);
+    });
     const caption = document.createElement("span"), title = document.createElement("b"), detail = document.createElement("small");
     caption.className = "ex-cap";
     title.textContent = example.title;
@@ -363,7 +368,7 @@
       source.href = example.source;
       source.target = "_blank";
       source.rel = "noopener";
-      source.textContent = example.credit.replace(/^Input image: /, "Input: ");
+      source.textContent = "Image source";
       source.title = `${example.credit}. The SVG is unflatten.svg's own conversion.`;
       li.append(source);
     }
@@ -371,7 +376,11 @@
   }
 
   function renderGallery(level = "all", everything = false) {
-    const list = CASES.filter(example => level === "all" || example.level === level);
+    let list = CASES.filter(example => level === "all" || example.level === level);
+    if (level === "all") {
+      const rank = id => (FEATURED.includes(id) ? FEATURED.indexOf(id) : FEATURED.length);
+      list = list.map((example, i) => [rank(example.id), i, example]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(item => item[2]);
+    }
     const shown = level === "all" && !everything ? list.slice(0, GALLERY_FIRST) : list;
     $("#gallery").replaceChildren(...shown.map(exampleCard));
     const more = $("#gallery-more");

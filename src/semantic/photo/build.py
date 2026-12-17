@@ -9,6 +9,7 @@ import cv2
 import numpy as np
 
 from . import motifs
+from .details import add_details
 from .objects import (
     back_to_front,
     clean_name,
@@ -259,6 +260,11 @@ def build_photo(rgb: np.ndarray, say: Callable[[str], None] | None = None) -> tu
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}">'
         f"<defs>{''.join(canvas.defs)}</defs>{''.join(out)}</svg>"
     )
+    # lettering the smooth object shapes blurred: one sharp group per text line on top (details.py)
+    svg, detail_stats = add_details(rgb, svg, say=say)
+    canvas.stats["text_lines"] = detail_stats["lines"]
+    canvas.stats["text_letters"] = detail_stats["letters"]
+    canvas.stats["seams_dropped"] = detail_stats["lines_dropped"]
     stats = dict(canvas.stats, objects=[clean_name(groups[g]["label"]) for g in group_order[1:]], parts=n)
     stats["sec"] = round(time.time() - t0, 1)
     return svg, stats

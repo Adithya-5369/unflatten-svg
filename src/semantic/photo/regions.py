@@ -137,15 +137,16 @@ def gradient_fill(mask, plane, scale, gid, defs, min_span=6):
 
 
 # ------------------------------------------------------------------ outlines
-def smooth_path(mask, sigma=1.2, eps=0.8, min_area=6) -> str:
+def smooth_path(mask, sigma=1.2, eps=0.8, min_area=6, offset=(0, 0)) -> str:
     """Path data for a mask: each contour smoothed, simplified and drawn as a quadratic spline.
 
     The path curves through the midpoints of the simplified polygon's edges; corners that turn by more than
-    60 degrees stay sharp. Holes are separate subpaths (use fill-rule="evenodd").
+    60 degrees stay sharp. Holes are separate subpaths (use fill-rule="evenodd"). `offset` (x, y) is added to every
+    point, for a mask cropped out of a bigger picture.
     """
     from scipy.ndimage import gaussian_filter1d
 
-    contours, _ = cv2.findContours(mask.astype(np.uint8), cv2.RETR_CCOMP, cv2.CHAIN_APPROX_NONE)
+    contours, _ = cv2.findContours(mask.astype(np.uint8), cv2.RETR_CCOMP, cv2.CHAIN_APPROX_NONE, offset=offset)
     out = []
     for contour in contours:
         if len(contour) < 4 or cv2.contourArea(contour) < min_area:

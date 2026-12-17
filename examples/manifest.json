@@ -1,6 +1,6 @@
 {
   "about": "Example images for the website gallery. Entries with 'art' are original artwork drawn for this project (examples/art). Entries with 'image' are input images from other projects' public pages (examples/reference), shown with a credit; only the conversion is ours. Every example is converted by src/semantic/convert.py exactly like an upload. Rebuild: venv/Scripts/python.exe website/build_cases.py",
-  "groups": {"scene": "Illustrations", "icon": "Icons", "mono": "One colour", "line": "Line art", "ref": "Qwen & Stable Layers"},
+  "groups": {"scene": "Illustrations", "icon": "Icons", "mono": "One colour", "line": "Line art", "ref": "Posters & pictures"},
   "examples": [
     {"id": "sunrise", "title": "Sunrise", "art": "art/sunrise.svg", "group": "scene", "mode": "auto"},
     {"id": "sailboat", "title": "Sailboat", "art": "art/sailboat.svg", "group": "scene", "mode": "auto"},
