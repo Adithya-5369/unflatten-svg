@@ -24,7 +24,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-MODES = ["auto", "mono", "lineart", "layered", "photo"]
+MODES = ["auto", "mono", "lineart", "layered", "photo", "sketch"]
 # Vercel refuses request bodies over 4.5 MB before they reach the function.
 MAX_BYTES = int(4.5 * 1024 * 1024)
 ALLOWED = [o.strip().rstrip("/") for o in os.environ.get("ALLOWED_ORIGINS", "*").split(",") if o.strip()]

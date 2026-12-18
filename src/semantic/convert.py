@@ -1,7 +1,7 @@
 """
 Convert a raster image into an editable, layered SVG. This is the product entry point.
 
-    python -m src.semantic.convert input.png output.svg [--mode auto|mono|lineart|layered] [--json stats.json]
+    python -m src.semantic.convert input.png output.svg [--mode auto|mono|lineart|layered|photo|sketch] [--json f]
 
 `convert(data, mode, fast, deadline, progress)` takes the raw bytes of an image file and returns a dict with the SVG
 and a short report. The website (website/serve.py), the hosted API (api/) and the command line above all call it.
@@ -23,11 +23,16 @@ The conversion runs in these steps:
        layered  colour artwork (icons, emoji, badges, illustrations, photos)
        photo    a photo or other detailed picture, when the photo models can run here (torch and transformers
                 installed, UNFLATTEN_PHOTO not "0"); chosen automatically for detailed pictures unless `fast` is set
+       sketch   a hand-made drawing on paper (pen, pencil, marker; scanned or photographed), recognised before step 3
+                on the uncleaned picture by its paper, its thin strokes and its hand-made look (sketch.detect_sketch)
      The caller can force a kind with `mode`; mono and lineart fall back to layered if the image is not two-tone.
   5. Build the SVG for that kind:
        mono     text is read and taken out of the picture, then the ink becomes one path, or one primitive when the
                 whole shape is a circle, rectangle or polygon (`mono_svg`).
        lineart  text is read and taken out, then the strokes are traced into outline groups (lineart.LineArtLayering).
+       sketch   not traced: each area the ink closes off is redrawn as the simplest shape that explains it (circle,
+                ellipse, rectangle, triangle, polygon, else a smooth path) with one flat colour and the ink as its
+                stroke; loose ink becomes clean lines; touching areas form named objects (sketch.build_sketch).
        photo    objects are found, named and ordered by depth, their hidden parts completed, and each is drawn
                 with a few smooth gradient shapes; textured objects become one motif repeated with <use> (photo).
        layered  with `fast` set, a detailed image (a photo, a very busy picture) is redrawn as a simple poster with
@@ -71,6 +76,7 @@ FLAT_SIDE = 1024  # flat artwork (few inks) works finer: small text keeps its ho
 # detail="high": the layer generator works on a larger copy (small parts and thin lines survive, slower).
 HIGH_WORK_SIDE, HIGH_FLAT_SIDE = 1024, 1600
 PHOTO_SIDE, HIGH_PHOTO_SIDE = 768, 1280  # the photo route works at this long side (detail="normal" / "high")
+SKETCH_TEST_SIDE = 768  # the hand-made-sketch check looks at a copy this large (paper grain must survive)
 MONO_MAX_PIECES = 25  # two-tone with fewer separate pieces: a glyph / silhouette, one layer
 logger = logging.getLogger(__name__)
 _lock = threading.Lock()
@@ -560,6 +566,10 @@ def _detector():
     return lambda rgb: named_masks(rgb, with_boxes=True)
 
 
+class _Skip(Exception):
+    """Raised to leave a stage out on purpose."""
+
+
 def _failed(err: Exception) -> str:
     """Record a stage that raised: the conversion goes on without it, and the reason is logged and reported."""
     logger.warning("stage failed: %r", err, exc_info=err)
@@ -578,7 +588,8 @@ def convert(
 
     Args:
         data: the bytes of an image file (PNG, JPEG, WebP, ...).
-        mode: "auto" to recognise the kind of image, or "mono", "lineart", "layered" or "photo" to force a route.
+        mode: "auto" to recognise the kind of image, or "mono", "lineart", "layered", "photo" or "sketch" to force a
+            route.
         fast: redraw photos and very busy images as a quicker, simpler poster.
         deadline: a time.time() value for hosts with a time limit. Once it passes, the remaining shapes are traced
             directly instead of fitted and checked, and the repeat-finding steps are skipped.
@@ -630,7 +641,18 @@ def convert(
     # What each optional stage did: "ok", "skipped: <why>" or "failed: <error>" (the SVG is still made without it).
     stages: dict[str, str] = {}
     src_size = im.size  # the upload's own size (a cleaned picture is redrawn larger)
+    # A hand-made sketch is recognised on the picture as uploaded: the cleanup would take away its paper grain.
+    sketch = None
+    if mode in ("auto", "sketch"):
+        try:
+            from .sketch import detect_sketch
+
+            sketch = detect_sketch(_resize(im, SKETCH_TEST_SIDE, 1.0), force=mode == "sketch")
+        except Exception as err:
+            stages["sketch"] = _failed(err)
     try:
+        if sketch is not None:
+            raise _Skip
         from .flatten import paint, prepare_flat
 
         look = im if max(im.size) <= PREP_SIDE else Image.fromarray(_resize(im, PREP_SIDE, 1.0))
@@ -641,6 +663,8 @@ def convert(
             size = (round(im.width * scale), round(im.height * scale))
             im, jpeg = Image.fromarray(paint(pre_map, size, aa=True)), False
         stages["cleanup"] = "ok" if pre.get("clean") else "skipped: input already clean"
+    except _Skip:
+        stages["cleanup"] = "skipped: hand-made sketch"
     except Exception as err:
         pre_map, pre = None, {"flat": False, "clean": False}
         stages["cleanup"] = _failed(err)
@@ -654,8 +678,30 @@ def convert(
         text_parts, text_found = None, []
         info = classify(small)
         kind = info["kind"] if mode == "auto" else mode
+        if kind == "sketch" and sketch is None:  # forced, but there is no drawing on paper to redraw
+            kind = info["kind"]
         if kind in ("mono", "lineart") and "tones" not in info:  # forced, but the image is not two-tone
             kind = "layered"
+        sketch_report = None
+        if sketch is not None:
+            # A sketch is redrawn as the shapes it means, objects found and named where the photo models can run.
+            say("Hand-made sketch: redrawing it as clean shapes")
+            try:
+                from .sketch import build_sketch
+
+                det = names = None
+                if deadline is None and photo_route_enabled():
+                    from .photo.models import clip_probs
+
+                    det, names = _detector(), clip_probs
+                svg, sketch_report = build_sketch(np.array(im), say=say, detector=det, namer=names)
+                kind = "sketch"
+                stages["sketch"] = "ok"
+            except Exception as err:
+                stages["sketch"] = _failed(err)
+                kind = info["kind"] if mode in ("auto", "sketch") else mode
+                if kind == "sketch":
+                    kind = "layered"
         say(
             {"mono": "One colour image: tracing the shapes", "lineart": "Line art: tracing the strokes"}.get(
                 kind, "Colour artwork: building layers back to front"
@@ -675,7 +721,7 @@ def convert(
             except Exception as err:
                 stages["photo"] = _failed(err)
                 kind = "layered"
-        if photo is not None:
+        if photo is not None or kind == "sketch":
             pass
         elif kind in ("mono", "lineart"):
             rgb = _resize(im, LINE_SIDE, 3.0)
@@ -830,6 +876,7 @@ def convert(
         "detail": detail,
         "stages": stages,
         "photo": photo,
+        "sketch": sketch_report,
     }
     out.update(describe(svg))
     return out
@@ -843,7 +890,7 @@ def main():
     ap = argparse.ArgumentParser(description="Convert an image to an editable, layered SVG.")
     ap.add_argument("input")
     ap.add_argument("output")
-    ap.add_argument("--mode", default="auto", choices=["auto", "mono", "lineart", "layered", "photo"])
+    ap.add_argument("--mode", default="auto", choices=["auto", "mono", "lineart", "layered", "photo", "sketch"])
     ap.add_argument("--detail", default="normal", choices=["normal", "high"])
     ap.add_argument("--json", help="also write the stats (kind, layers, shapes, colours, seconds) to this file")
     args = ap.parse_args()

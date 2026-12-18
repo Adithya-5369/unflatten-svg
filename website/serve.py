@@ -48,7 +48,7 @@ from urllib.parse import parse_qs, urlparse
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 MAX_BYTES = 10 * 1024 * 1024
-MODES = ("auto", "mono", "lineart", "layered", "photo")
+MODES = ("auto", "mono", "lineart", "layered", "photo", "sketch")
 ALLOWED = [o.strip().rstrip("/") for o in os.environ.get("ALLOWED_ORIGINS", "*").split(",") if o.strip()]
 SLOTS = threading.BoundedSemaphore(max(1, int(os.environ.get("MAX_JOBS", "2"))))
 QUEUE_WAIT = float(os.environ.get("QUEUE_WAIT", "30"))

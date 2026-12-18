@@ -4,7 +4,7 @@ Raster image to editable, layered SVG on a CPU. Site: https://unflatten-svg.verc
 
 ## Layout
 - `src/semantic/convert.py`: converter entry point `convert(data, mode, fast, deadline, progress, detail)`.
-  Routes: mono, lineart, layered, photo (`src/semantic/photo/`). Do not rewrite the engine for UI work.
+  Routes: mono, lineart, layered, photo (`src/semantic/photo/`), sketch. Do not rewrite the engine for UI work.
   The photo route ends with a lettering pass (`photo/details.py`): where the render misses the picture it finds real
   text lines (text.find_lines plus stroke and contrast checks) and redraws them as one sharp `text` group per line,
   and it drops seam strokes that make the match worse. It must never add loose colour patches (no pixel copying):
@@ -15,6 +15,11 @@ Raster image to editable, layered SVG on a CPU. Site: https://unflatten-svg.verc
   finds come first and keep its name; the detector runs alone on the GPU (other models parked in RAM) so the peak
   stays under 4 GB. Illustrations use the same detector where the photo models are installed
   (`layered.py` `_named_groups`, kind "named"): the shapes of a found object become one named group.
+  Sketch route (`sketch.py`): a hand-made drawing on paper is recognised on the uncleaned upload (paper, thin
+  strokes, hand-made look, areas the ink closes off; no false hits on the gallery, references or COCO photos) and
+  is redrawn, never traced: each closed area becomes the simplest fitting circle / ellipse / rect / polygon / smooth
+  path with one flat colour and the ink as its stroke, loose ink becomes clean lines, touching areas form objects
+  named by the detector. Needs no models (the detector only names); test drawings live outside the repo.
 - `src/service/jobs.py`: durable job queue (SQLite plus worker threads). Contract: `docs/jobs.md`.
 - `website/`: static site, vanilla JS, no build step, no dependencies.
   - `index.html`/`app.js`/`style.css`: landing page. It does not convert: its buttons and drop box open the studio
