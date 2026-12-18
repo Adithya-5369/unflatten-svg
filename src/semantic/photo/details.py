@@ -101,8 +101,44 @@ def _is_text_line(line: dict, lab: np.ndarray) -> bool:
     return inks.max() >= 3 and (x1 - x0) >= 2.0 * line["cap"]
 
 
-def lettering(rgb: np.ndarray, svg: str) -> tuple[str, dict]:
-    """The text lines the SVG blurred, as one group per line (or ""), and statistics."""
+def find_text(rgb: np.ndarray) -> list[dict]:
+    """Text lines of the photo itself (before anything is drawn), so lettering is never treated as texture."""
+    from skimage.color import rgb2lab
+
+    from ..text import find_lines
+
+    lab = rgb2lab(rgb)
+    label, centres = _colour_map(lab, np.ones(rgb.shape[:2], bool))
+    return [line for line in find_lines(label, len(centres), MIN_LETTER_H) if _is_text_line(line, lab)]
+
+
+def text_mask(lines: list[dict], shape: tuple[int, int]) -> np.ndarray:
+    """Where the text lines sit, each box padded by a quarter of its capital height."""
+    H, W = shape
+    mask = np.zeros((H, W), bool)
+    for line in lines:
+        x0, y0, x1, y1 = line["box"]
+        pad = int(round(0.25 * line["cap"]))
+        mask[max(0, y0 - pad) : min(H, y1 + pad), max(0, x0 - pad) : min(W, x1 + pad)] = True
+    return mask
+
+
+def _overlaps(a, b) -> bool:
+    """Whether two boxes (x0, y0, x1, y1) share more than half of the smaller one."""
+    w = min(a[2], b[2]) - max(a[0], b[0])
+    h = min(a[3], b[3]) - max(a[1], b[1])
+    if w <= 0 or h <= 0:
+        return False
+    small = min((a[2] - a[0]) * (a[3] - a[1]), (b[2] - b[0]) * (b[3] - b[1]))
+    return w * h > 0.5 * small
+
+
+def lettering(rgb: np.ndarray, svg: str, known: list[dict] | None = None) -> tuple[str, dict]:
+    """The text lines the SVG blurred, as one group per line (or ""), and statistics.
+
+    `known` are text lines found on the photo before drawing (find_text); their pixels are always looked at, so a
+    line the drawing covered with other shapes still comes back.
+    """
     from skimage.color import rgb2lab
 
     from ..text import find_lines
@@ -110,14 +146,16 @@ def lettering(rgb: np.ndarray, svg: str) -> tuple[str, dict]:
     H, W = rgb.shape[:2]
     lab = rgb2lab(rgb)
     err = np.linalg.norm(lab - rgb2lab(_render(svg, W, H)), axis=2)
+    known = known or []
     bad = err > DE_BAD
     stats = {"lines": 0, "letters": 0}
-    if bad.sum() < 4 * MIN_AREA:
+    if bad.sum() < 4 * MIN_AREA and not known:
         return "", stats
-    region = cv2.dilate(bad.astype(np.uint8), np.ones((3, 3), np.uint8)).astype(bool)
+    region = cv2.dilate(bad.astype(np.uint8), np.ones((3, 3), np.uint8)).astype(bool) | text_mask(known, (H, W))
     label, centres = _colour_map(lab, region)
     lines = find_lines(np.where(label < 0, len(centres), label), len(centres), MIN_LETTER_H)
     lines = [line for line in lines if _is_text_line(line, lab)]
+    lines += [k for k in known if not any(_overlaps(k["box"], line["box"]) for line in lines)]
     if not lines:
         return "", stats
     # where each line sits, padded so letter outlines and dots belong to it too
@@ -185,12 +223,12 @@ def prune_lines(rgb: np.ndarray, svg: str) -> tuple[str, int]:
     return svg, dropped
 
 
-def add_details(rgb: np.ndarray, svg: str, say=None) -> tuple[str, dict]:
+def add_details(rgb: np.ndarray, svg: str, say=None, known: list[dict] | None = None) -> tuple[str, dict]:
     """Prune unhelpful seam strokes, then add the blurred lettering on top; returns the SVG and statistics."""
     say = say or (lambda text: None)
     svg, dropped = prune_lines(rgb, svg)
     say("Photo: redrawing lettering as sharp shapes")
-    group, stats = lettering(rgb, svg)
+    group, stats = lettering(rgb, svg, known)
     if group:
         svg = svg[: svg.rindex("</svg>")] + group + "</svg>"
     return svg, dict(stats, lines_dropped=dropped)

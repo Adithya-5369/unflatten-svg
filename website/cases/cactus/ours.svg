@@ -1,7 +1,9 @@
 <svg data-generator="progressive-layered-svg" data-kind="layered" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512"><g id="artwork_placed" transform="translate(113 61) scale(0.84483)"><g id="ring_1" data-role="object" data-object="ring">
     <path d="M213.3 314 133.2 314C134.9 295.3 133.5 269.5 134 248 92.1 242.4 49.8 265.7 34.1 218.5 33.7 217.3 34 181.1 34 176.5 34 163.7 31.5 134.1 39.5 125 46.8 116.8 52.7 115 63.5 115 98 115 82.6 178.7 86 200L134 200C139.9 162 118.3 79.9 154.3 61.8 166.6 74 177.9 74.4 190.3 62.3 190.5 63 191.6 62.9 192.5 63.3 228.1 78.5 206.2 163.4 212 200L257 200C262.7 166.8 236.2 69.9 298.5 96.1 302.9 98 307.6 108.5 308.9 112.5L308.9 186.5C307.1 191.8 304.4 200.5 300 204.5 279.8 222.9 238.7 212.1 212 215 212.8 246.6 210.4 285 213.3 314Z" fill-rule="evenodd" id="shape_0" data-shape="path" fill="#3fa66b"/>
   </g>
-  <polygon points="275.7,485 72.3,485 50.4,366.2 35.9,365.5 27,355.1 27,324.6 30,315.8 40.1,312 307.4,312 315.1,314.7 321,323.6 321,356.1 312.7,365.1 297.6,366.4" id="shape_1" data-amodal="background_convex" data-shape="polygon" fill="#d9774a"/>
-  <rect x="27" y="312" width="294" height="54" rx="15.7" id="shape_2" data-shape="rounded_rect" fill="#b85d33"/>
+  <g id="flowerpot" data-role="object" data-object="flowerpot">
+    <polygon points="275.6,485 72.4,485 49.8,364 298.1,364" id="shape_1" data-shape="polygon" fill="#d9774a"/>
+    <rect x="27" y="312" width="294" height="54" rx="15.7" id="shape_2" data-shape="rounded_rect" fill="#b85d33"/>
+  </g>
   <circle cx="172.7" cy="50.8" r="23.6" id="shape_3" data-shape="circle" fill="#ff6f91"/>
 </g></svg>

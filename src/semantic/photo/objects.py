@@ -19,7 +19,8 @@ EXTRA_NAMES = (
     "foam", "ice cube", "fruit", "cake", "candle", "balloon", "gift box", "box", "bag", "hat", "shoe", "ball", "toy",
     "lamp", "chair", "table", "book", "envelope", "card", "sheet of paper", "notebook", "pen", "pencil", "sign",
     "ribbon", "pumpkin", "house", "building", "window", "door", "wall", "floor", "road", "pavement", "brick wall",
-    "fence", "car", "boat", "bicycle", "umbrella",
+    "fence", "car", "boat", "sail", "ship", "bicycle", "airplane", "rocket", "train", "truck", "umbrella", "tower",
+    "lighthouse", "bridge", "castle", "tent", "flag", "clock", "crown", "heart", "key", "guitar", "egg",
     # marks
     "text", "letter", "label", "frame", "ring", "dot", "stripe", "pattern",
 )  # fmt: skip
@@ -188,7 +189,7 @@ class _Union:
         self.members[b] |= self.members.pop(a)
 
 
-def assemble(objects, sam, lab_img, depth, N, apart=()):
+def assemble(objects, sam, lab_img, depth, N, apart=(), keep=0):
     """Join object pieces into whole objects, and gather many small alike pieces into one set.
 
     SAM often returns an object as several masks (a deer's head, body and legs; a phone's case and its camera), and
@@ -198,7 +199,9 @@ def assemble(objects, sam, lab_img, depth, N, apart=()):
       - one SAM mask holds both and little else (SAM saw them as one thing at a coarser level).
     Then small pieces that look alike (colour, size, solidity) and number four or more become one set (fragments,
     petals, dots), crumbs join the piece they touch most, and lone pieces under MIN_OBJECT of the picture stay in the
-    background. Returns a list of (mask, members, kind), kind "object" or "set"; members index the pieces it holds.
+    background. The first `keep` pieces are whole objects already (the detector's finds): a whole holding one is
+    never put in a set nor left in the background. Returns a list of (mask, members, kind), kind "object" or "set";
+    members index the pieces it holds.
     """
     n = len(objects)
     if n == 0:
@@ -212,6 +215,14 @@ def assemble(objects, sam, lab_img, depth, N, apart=()):
         ys, xs = np.nonzero(o)
         boxes.append((ys.min(), ys.max(), xs.min(), xs.max()))
     joined = _Union(n, apart)
+
+    def join(a, b):
+        # a found object takes in its own pieces, never a larger neighbour (a cake does not swallow the table)
+        for x, y in ((a, b), (b, a)):
+            if x < keep <= y and area[y] > area[x]:
+                return
+        joined.join(a, b)
+
     for a in range(n):
         for b in range(a + 1, n):
             A, B = boxes[a], boxes[b]
@@ -223,12 +234,12 @@ def assemble(objects, sam, lab_img, depth, N, apart=()):
             small = a if area[a] < area[b] else b
             ring = grown[small] & ~objects[small]
             if (ring & objects[b if small == a else a]).sum() > 0.8 * ring.sum():
-                joined.join(a, b)  # enclosed
+                join(a, b)  # enclosed
                 continue
             share = min(side_a.sum(), side_b.sum()) / (min(perim[a], perim[b]) * 3)
             step = abs(float(np.median(depth[side_a]) - np.median(depth[side_b])))
             if share > 0.25 and step < 0.04:
-                joined.join(a, b)  # long shared outline, no depth step
+                join(a, b)  # long shared outline, no depth step
     for mask in sam:
         size = mask.sum()
         if size > 0.6 * N:
@@ -236,14 +247,15 @@ def assemble(objects, sam, lab_img, depth, N, apart=()):
         inside = [i for i in range(n) if (objects[i] & mask).sum() > 0.85 * area[i]]
         if len(inside) >= 2 and sum(area[i] for i in inside) > 0.6 * size:
             for i in inside[1:]:
-                joined.join(inside[0], i)
+                join(inside[0], i)
     clusters: dict[int, list[int]] = {}
     for i in range(n):
         clusters.setdefault(joined.find(i), []).append(i)
     wholes = [(np.logical_or.reduce([objects[i] for i in m]), m) for m in clusters.values()]
 
     # small alike pieces -> sets
-    small = [k for k, (mask, _) in enumerate(wholes) if mask.sum() < 0.01 * N]
+    found = {k for k, (_, m) in enumerate(wholes) if any(i < keep for i in m)}
+    small = [k for k, (mask, _) in enumerate(wholes) if mask.sum() < 0.01 * N and k not in found]
     colour = {k: np.median(lab_img[wholes[k][0]], 0) for k in small}
     size = {k: int(wholes[k][0].sum()) for k in small}
     solid = {k: _solidity(wholes[k][0]) for k in small}
@@ -264,12 +276,13 @@ def assemble(objects, sam, lab_img, depth, N, apart=()):
             mask = np.logical_or.reduce([wholes[j][0] for j in alike])
             out.append((mask, sorted(i for j in alike for i in wholes[j][1]), "set"))
     rest = [(mask, m) for k, (mask, m) in enumerate(wholes) if k not in taken]
+    sure = [any(i < keep for i in m) for _, m in rest]
 
     # crumbs join the whole they touch most
     crumb = 0.0006 * N
-    big = [(mask, list(m)) for mask, m in rest if mask.sum() >= crumb]
-    for mask, members in rest:
-        if mask.sum() >= crumb:
+    big = [(mask, list(m)) for (mask, m), s in zip(rest, sure) if s or mask.sum() >= crumb]
+    for (mask, members), s in zip(rest, sure):
+        if s or mask.sum() >= crumb:
             continue
         ring = cv2.dilate(mask.astype(np.uint8), kernel, iterations=2).astype(bool) & ~mask
         touch = [int((ring & other).sum()) for other, _ in big]
@@ -277,7 +290,7 @@ def assemble(objects, sam, lab_img, depth, N, apart=()):
             j = int(np.argmax(touch))
             big[j] = (big[j][0] | mask, big[j][1] + list(members))
     # what is still too small to be an object on its own stays part of the background
-    out += [(mask, sorted(m), "object") for mask, m in big if mask.sum() >= MIN_OBJECT * N]
+    out += [(mask, sorted(m), "object") for mask, m in big if mask.sum() >= MIN_OBJECT * N or any(i < keep for i in m)]
     return out
 
 
@@ -339,13 +352,41 @@ def split_mixed(objects, sam, name_fn, vocab, level=0):
     return out, apart
 
 
-def group_parts(rgb, lab_img, seg, infos, sam, parts, name_fn, depth=None, max_obj=0.3, min_obj=0.0002):
+def _detected(found, N, min_obj, max_share=0.5):
+    """Whole objects the detector found, as disjoint masks with their names.
+
+    A detection lying mostly inside a larger one is a part of it (a face on a person) and is left out. Where two
+    overlap, the smaller one keeps the shared pixels (it is usually the one in front).
+    """
+    keep = []
+    for label, mask in sorted(found, key=lambda f: -f[1].sum()):
+        area = mask.sum()
+        if not (min_obj * N <= area <= max_share * N):
+            continue
+        if any((mask & m).sum() > 0.5 * area for _, m in keep):
+            continue
+        keep.append((label, mask))
+    claimed = None
+    out = []
+    for label, mask in sorted(keep, key=lambda f: f[1].sum()):
+        mask = mask if claimed is None else mask & ~claimed
+        claimed = mask.copy() if claimed is None else claimed | mask
+        out.append((label, mask))
+    return [m for _, m in out], [label for label, _ in out]
+
+
+def _plural(name: str) -> str:
+    return name if name.endswith("s") else name + "s"
+
+
+def group_parts(rgb, lab_img, seg, infos, sam, parts, name_fn, depth=None, found=(), max_obj=0.3, min_obj=0.0002):
     """Group parts into objects plus one background.
 
-    Objects are the outermost SAM masks that pass `_is_object`, plus panoptic things SAM did not cover. Each part
-    lying mostly inside an object belongs to it, so a cup keeps its liquid, rim and saucer together. All other parts
-    form the background (group 0). Objects take the name of the panoptic thing they match, else `name_fn(masks,
-    vocab)` (CLIP) names them.
+    Objects are first the detector's finds (`found`: (name, mask) pairs, e.g. Florence-2 boxes turned into SAM
+    masks): each is a whole, named object, and two of them are never joined. Then the outermost SAM masks that pass
+    `_is_object` and panoptic things nothing else covered. Each part lying mostly inside an object belongs to it, so
+    a cup keeps its liquid, rim and saucer together. All other parts form the background (group 0). Objects without
+    a detector name are named by `name_fn(masks, vocab)` (CLIP), or by their colour when CLIP is unsure.
 
     Returns (groups, owner, part_names): groups are dicts {"label", "thing", "background"}, owner gives each part's
     group, part_names each part's class name.
@@ -357,17 +398,18 @@ def group_parts(rgb, lab_img, seg, infos, sam, parts, name_fn, depth=None, max_o
     on_border = np.bincount(border, minlength=len(infos))
     back_id = max(stuff, key=lambda i: on_border[i])
     back_colour = np.median(lab_img[seg == back_id], 0)
+    det, det_names = _detected(found, N, min_obj)
     objects = []
     for mask in sam:  # largest first
         area = mask.sum()
         if not (min_obj * N <= area <= max_obj * N):
             continue
-        if any((mask & t).sum() > 0.3 * area for t in objects):
+        if any((mask & t).sum() > 0.3 * area for t in det + objects):
             continue
         if _is_object(mask, seg, infos, lab_img, back_id, back_colour):
             objects.append(mask)
     objects = _merge_split(objects, lab_img)
-    covered = np.zeros((H, W), bool)
+    covered = np.logical_or.reduce(det) if det else np.zeros((H, W), bool)
     for k, t in enumerate(objects):  # pieces do not overlap: a later piece keeps only what is still free
         objects[k] = t & ~covered
         covered |= t
@@ -379,8 +421,11 @@ def group_parts(rgb, lab_img, seg, infos, sam, parts, name_fn, depth=None, max_o
     objects = [t for t in objects if t.any()]
     vocab = sorted({clean_name(s["label"]).replace("_", " ") for s in infos if s["thing"]} | set(EXTRA_NAMES))
     objects, apart = split_mixed(objects, sam, name_fn, vocab)
+    d = len(det)
+    apart = [(a, b) for a in range(d) for b in range(a + 1, d)] + [(a + d, b + d) for a, b in apart]
+    objects = det + objects
     if depth is not None:
-        wholes = assemble(objects, sam, lab_img, depth, N, apart)
+        wholes = assemble(objects, sam, lab_img, depth, N, apart, keep=d)
     else:
         wholes = [(t, [k], "object") for k, t in enumerate(objects)]
     n = int(parts.max()) + 1
@@ -395,8 +440,17 @@ def group_parts(rgb, lab_img, seg, infos, sam, parts, name_fn, depth=None, max_o
     groups += [{"label": None, "thing": True, "set": kind == "set"} for _, _, kind in wholes]
     kept = sorted(set(owner) | {0})
     named = [g for g in kept if g > 0]
-    if named:
-        for g, (label, prob) in zip(named, name_fn([wholes[g - 1][0] for g in named], vocab)):
+    seen = {}  # a whole holding a detected object takes the name of the largest one it holds
+    for g in named:
+        held = [i for i in wholes[g - 1][1] if i < d]
+        if held:
+            label = det_names[max(held, key=lambda i: objects[i].sum())]
+            seen[g] = _plural(label) if groups[g]["set"] else label
+    rest = [g for g in named if g not in seen]
+    for g, label in seen.items():
+        groups[g]["label"] = label
+    if rest:
+        for g, (label, prob) in zip(rest, name_fn([wholes[g - 1][0] for g in rest], vocab)):
             if prob < MIN_CLIP_PROB:
                 label = colour_name(np.median(lab_img[wholes[g - 1][0]], 0)) + " shape"
             groups[g]["label"] = label + (" pieces" if groups[g]["set"] else "")

@@ -553,6 +553,13 @@ def photo_route_enabled() -> bool:
     return available()
 
 
+def _detector():
+    """The photo route's object finder for illustrations: (rgb) -> [(name, mask)]."""
+    from .photo.models import named_masks
+
+    return lambda rgb: named_masks(rgb, with_boxes=True)
+
+
 def _failed(err: Exception) -> str:
     """Record a stage that raised: the conversion goes on without it, and the reason is logged and reported."""
     logger.warning("stage failed: %r", err, exc_info=err)
@@ -741,10 +748,12 @@ def convert(
                     stages["flat_inks"] = _failed(err)
                 gen = _generator()
                 gen.deadline, gen.progress = deadline, progress
+                # where the photo models can run, objects in the artwork are found and named (a boat, a sun)
+                gen.detector = _detector() if deadline is None and photo_route_enabled() else None
                 try:
                     svg = gen.generate(rgb)["svg"]
                 finally:
-                    gen.deadline = gen.progress = None
+                    gen.deadline = gen.progress = gen.detector = None
                 if deadline is not None and time.time() >= deadline:
                     quality = "time-limited"  # some shapes were traced directly instead of fitted
         if text_parts:

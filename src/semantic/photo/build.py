@@ -9,7 +9,7 @@ import cv2
 import numpy as np
 
 from . import motifs
-from .details import add_details
+from .details import add_details, find_text, text_mask
 from .objects import (
     back_to_front,
     clean_name,
@@ -33,6 +33,7 @@ from .regions import (
 
 RMS_MAX = 10.0  # colour error (RGB, RMS) one gradient region may have
 PX_PER_SEG = 300  # starting superpixel size
+TEXT_SHARE = 0.15  # an object this much covered by text lines is not drawn as texture
 SURFACE_DE = 15  # background parts this close (Lab) to the main surface colour continue under objects
 GROW = np.ones((3, 3), np.uint8)
 
@@ -135,15 +136,28 @@ def build_photo(rgb: np.ndarray, say: Callable[[str], None] | None = None) -> tu
     say = say or (lambda text: None)
     t0 = time.time()
     H, W = rgb.shape[:2]
+    say("Photo: naming objects")
+    found = models.named_masks(rgb)
     say("Photo: estimating depth")
     depth = models.depth_map(rgb)
+    say("Photo: finding lettering")
+    text_lines = find_text(rgb)
+    lettered = text_mask(text_lines, (H, W))
     say("Photo: finding objects")
     seg, infos = clean_segments(*models.panoptic(rgb))
     sam = models.sam_masks(rgb)
-    parts = split_parts(seg, sam)
+    parts = split_parts(seg, sorted(sam + [m for _, m in found], key=lambda m: -m.sum()))
     lab_img = rgb2lab(rgb)
     groups, owner, part_names = group_parts(
-        rgb, lab_img, seg, infos, sam, parts, lambda masks, vocab: models.clip_names(rgb, masks, vocab), depth=depth
+        rgb,
+        lab_img,
+        seg,
+        infos,
+        sam,
+        parts,
+        lambda masks, vocab: models.clip_names(rgb, masks, vocab),
+        depth=depth,
+        found=found,
     )
     n, G = len(owner), len(groups)
     say("Photo: " + ", ".join(clean_name(g["label"]) for g in groups[1:]) if G > 1 else "Photo: no separate objects")
@@ -190,6 +204,8 @@ def build_photo(rgb: np.ndarray, say: Callable[[str], None] | None = None) -> tu
     textured, loose = {}, {}
     for g in range(1, G):
         if not motifs.is_textured(gmask[g], motifs.texture_energy(lab_img[..., 0], gmask[g])):
+            continue
+        if (gmask[g] & lettered).sum() > TEXT_SHARE * garea[g]:  # lettering is busy too, but it is not texture
             continue
         sid = f"motif_{len(textured) + 1}"
         light = lab_img[..., 0][gmask[g]]
@@ -266,7 +282,7 @@ def build_photo(rgb: np.ndarray, say: Callable[[str], None] | None = None) -> tu
         f"<defs>{''.join(canvas.defs)}</defs>{''.join(out)}</svg>"
     )
     # lettering the smooth object shapes blurred: one sharp group per text line on top (details.py)
-    svg, detail_stats = add_details(rgb, svg, say=say)
+    svg, detail_stats = add_details(rgb, svg, say=say, known=text_lines)
     canvas.stats["text_lines"] = detail_stats["lines"]
     canvas.stats["text_letters"] = detail_stats["letters"]
     canvas.stats["seams_dropped"] = detail_stats["lines_dropped"]

@@ -1,27 +1,30 @@
 <svg data-generator="progressive-layered-svg" data-kind="layered" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
-  <defs><path id="motif_1" d="M1.5 6.9C0.6 7.4-1.7 7.1-3.5 5.9-5.3 4.7-6.4 3.6-6.9 1.5-7.4 0.6-7.1-1.7-5.9-3.5-4.7-5.3-3.6-6.4-1.5-6.9 0.6-7.4 1.7-7.1 3.5-5.9 5.3-4.7 6.4-3.6 6.9-1.5 7.4 0.6 7.1 1.7 5.9 3.5 4.7 5.3 3.6 6.4 1.5 6.9Z"/></defs>
+  <defs><path id="motif_1" d="M1.5 7.9C0.8 8.7-1.4 8.3-3.5 6.9-5.6 5.5-7.2 3.8-7.9 1.5-8.7 0.8-8.3-1.4-6.9-3.5-5.5-5.6-3.8-7.2-1.5-7.9 0.8-8.7 1.4-8.3 3.5-6.9 5.6-5.5 7.2-3.8 7.9-1.5 8.7 0.8 8.3 1.4 6.9 3.5 5.5 5.6 3.8 7.2 1.5 7.9Z"/></defs>
   <g id="ring_1" data-role="object" data-object="ring">
     <rect x="32" y="32" width="448" height="448" rx="97.1" id="shape_0" data-shape="rounded_rect" fill="#1e2a4a"/>
   </g>
-  <g id="ring_2" data-role="object" data-object="ring">
+  <g id="rocket" data-role="object" data-object="rocket">
     <path d="M285.7 344.1 227.8 344C221.2 341.8 223 339 212.2 339.4L209.8 330.5C195.9 330 197 307.1 197 270.5 197 268.7 198.3 261.3 199.5 261.3 202.4 261.3 200 249.6 200 245.5 200 237.9 200.5 201.4 202.1 196.5 204.7 188.7 204.5 171.4 207.1 163.5 218.9 128.1 223 96.1 256.3 69.8 308.3 116.9 313.3 197.3 311.2 263.5L311.5 264.6C312.4 264 311.5 261.8 312.5 261.4 319.3 269.7 317 332.8 302.2 330.5L299.8 339.4C291.7 340.7 290.4 338.5 285.7 344.1Z" fill-rule="evenodd" id="shape_1" data-shape="path" fill="#f1f5f9"/>
-  </g>
-  <circle cx="256" cy="200" r="34.1" id="shape_2" data-shape="circle" fill="#4cc9f0"/>
-  <polygon points="256,449.7 223.1,340.1 288.9,340.1" id="shape_3" data-amodal="bridge" data-shape="polygon" fill="#ff9f1c"/>
-  <g id="red_shapes" data-role="object" data-object="red_shapes">
+    <circle cx="256" cy="200" r="34.1" id="shape_2" data-shape="circle" fill="#4cc9f0"/>
+    <polygon points="256,449.7 223.1,340.1 288.9,340.1" id="shape_3" data-shape="polygon" fill="#ff9f1c"/>
     <polygon points="150.4,339.8 199.8,260.7 208.7,330.1" id="shape_4" data-shape="polygon" fill="#e63946"/>
     <polygon points="361.6,339.8 303.2,330 312.3,260.9" id="shape_5" data-shape="polygon" fill="#e63946"/>
+    <polygon points="256.1,399.2 238.9,340 273,340" id="shape_6" data-shape="polygon" fill="#ffd166"/>
   </g>
-  <polygon points="256.1,399.2 238.9,340 273,340" id="shape_6" data-shape="polygon" fill="#ffd166"/>
-  <circle cx="420" cy="300" r="7.7" id="shape_7" data-shape="circle" fill="#ffd166"/>
-  <g id="yellow_shapes_2" data-role="object" data-object="yellow_shapes">
+  <g id="yellow_circle" data-role="object" data-object="yellow_circle">
+    <circle cx="420" cy="300" r="7.7" id="shape_7" data-shape="circle" fill="#ffd166"/>
+    <g id="yellow_circle_detail" data-role="detail">
+      <use xlink:href="#motif_1" transform="translate(420 300)" fill="#ffe28a"/>
+    </g>
+  </g>
+  <g id="yellow_shapes" data-role="object" data-object="yellow_shapes">
     <circle cx="110" cy="120" r="6.8" id="shape_8" data-shape="circle" fill="#ffd166"/>
     <circle cx="400" cy="90" r="5.9" id="shape_9" data-shape="circle" fill="#ffd166"/>
     <circle cx="90" cy="360" r="5.9" id="shape_10" data-shape="circle" fill="#ffd166"/>
-    <g id="yellow_shapes_2_detail" data-role="detail">
-      <use xlink:href="#motif_1" transform="translate(400 90) rotate(90) scale(0.87)" fill="#ffe28a"/>
-      <use xlink:href="#motif_1" transform="translate(110 120)" fill="#ffe28a"/>
-      <use xlink:href="#motif_1" transform="translate(90 360) rotate(-180) scale(0.87)" fill="#ffe28a"/>
+    <g id="yellow_shapes_detail" data-role="detail">
+      <use xlink:href="#motif_1" transform="translate(400 90) rotate(135) scale(0.77)" fill="#ffe28a"/>
+      <use xlink:href="#motif_1" transform="translate(110 120) rotate(-180) scale(0.89)" fill="#ffe28a"/>
+      <use xlink:href="#motif_1" transform="translate(90 360) rotate(-135) scale(0.77)" fill="#ffe28a"/>
     </g>
   </g>
 </svg>

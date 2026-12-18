@@ -242,6 +242,7 @@ class ProgressiveDesignerLayering(FlatSemanticLayering):
     # ------------------------------------------------------------------------------------------ arrangement
     PRIORITY = {
         "text": 0,
+        "named": 1,
         "figure": 1,
         "ring": 2,
         "repeated": 3,
@@ -250,6 +251,58 @@ class ProgressiveDesignerLayering(FlatSemanticLayering):
         "assembly": 5,
         "background": 6,
     }
+
+    @staticmethod
+    def _named_groups(regs, groups, found, N, inside=0.7, in_box=0.9, min_share=0.002, max_share=0.6):
+        """Gather the shapes of each object a detector found (a boat, a sun) into one group with its name.
+
+        `found` holds (name, mask, box) triples: the mask is where the object surely is (it may be only a part, a
+        sail of a boat), the box (x0, y0, x1, y1) how far it reaches. A shape joins when most of it (`inside`) lies
+        in the mask; then shapes almost wholly in the box (`in_box`) that touch the group so far join too (the mast
+        and the hull), while a shape that only sits near it (the sun beside the boat) does not. Larger finds go
+        first, so a part found on its own stays in its whole. The background surfaces never join. Shapes taken
+        this way leave the colour groups they were in; empty groups are dropped.
+        """
+        import cv2
+
+        taken: dict[int, int] = {}
+        named = []
+        grow = np.ones((5, 5), np.uint8)
+        for name, mask, box in sorted(found, key=lambda f: -(f[2][2] - f[2][0]) * (f[2][3] - f[2][1])):
+            x0, y0, x1, y1 = (int(round(v)) for v in box)
+            if not (min_share * N <= (x1 - x0) * (y1 - y0) <= max_share * N):
+                continue
+            free = [k for k, r in enumerate(regs) if k not in taken and r["farea"] < 0.5 * N]
+            members = [k for k in free if (regs[k]["mask"] & mask).sum() >= inside * regs[k]["mask"].sum()]
+            if not members:
+                continue
+            boxed = np.zeros_like(mask)
+            boxed[max(0, y0 - 2) : y1 + 3, max(0, x0 - 2) : x1 + 3] = True
+            near = [
+                k
+                for k in free
+                if k not in members and (regs[k]["mask"] & boxed).sum() >= in_box * regs[k]["mask"].sum()
+            ]
+            added = True
+            while added and near:
+                union = cv2.dilate(np.any([regs[k]["mask"] for k in members], 0).astype(np.uint8), grow).astype(bool)
+                touch = [k for k in near if (regs[k]["mask"] & union).any()]
+                members += touch
+                near = [k for k in near if k not in touch]
+                added = bool(touch)
+            for k in members:
+                taken[k] = len(named)
+            base = re.sub(r"[^a-z0-9]+", "_", name.lower()).strip("_") or "object"
+            n = sum(1 for g in named if g["label"] == name) + 1
+            named.append(
+                {"id": base if n == 1 else f"{base}_{n}", "label": name, "members": sorted(members), "kind": "named"}
+            )
+        rest = []
+        for g in groups:
+            members = [k for k in g["members"] if k not in taken]
+            if members:
+                rest.append(dict(g, members=members))
+        return named + rest
 
     @staticmethod
     def _arrange_blocks(blocks, gset, ov):
@@ -353,6 +406,14 @@ class ProgressiveDesignerLayering(FlatSemanticLayering):
                 continue
             members = set(g["members"])
             new = None
+            if g.get("kind") == "named" and len(members) == 1:
+                # one shape is already one block: a found object drawn as a single shape keeps its name
+                (k,) = members
+                if not any(len(b) > 1 and k in b for b in blocks):
+                    g["members"] = [k]
+                    owner[k] = g["id"]
+                    made.append(g)
+                continue
             for _ in range(10):
                 if any(len(b) > 1 and any(k in members for k in b) for b in blocks):
                     new = None
@@ -386,7 +447,9 @@ class ProgressiveDesignerLayering(FlatSemanticLayering):
                     owner[k] = g["id"]
                 blocks = new
                 made.append(g)
-            elif g.get("kind") in ("background", "assembly", "figure", "illustration") and len(g["members"]) > 1:
+            elif (
+                g.get("kind") in ("background", "assembly", "figure", "illustration", "named") and len(g["members"]) > 1
+            ):
                 # cannot be one block: the fewest contiguous chunks (greedy in drawing order)
                 pos = {k: i for i, b in enumerate(blocks) for k in b}
                 rest = sorted((k for k in g["members"] if not any(len(b) > 1 and k in b for b in blocks)), key=pos.get)
@@ -643,9 +706,18 @@ class ProgressiveDesignerLayering(FlatSemanticLayering):
                 lift = [o for o in lift if o >= 0] + [len(regs) - 1]
                 pos[len(regs) - 1] = pos[k] - 0.5
             lift.sort(key=pos.get)
+            # lifted pieces are drawn as seen (they do not overlap), so a found object's pieces can stay together
+            first = {}
+            for i, o in enumerate(lift):
+                g = group_of.get(o)
+                first.setdefault(g["id"] if g is not None and g.get("kind") == "named" else o, i)
+            lift.sort(key=lambda o: first[group_of[o]["id"] if group_of.get(o, {}).get("kind") == "named" else o])
             for o in lift:  # drawn exactly as seen, now in front of the primitive
                 q = regs[o]
                 q["full"], q["farea"], q["completed"] = q["mask"].copy(), q["area"], None
+                g = group_of.get(o)
+                if g is not None and g.get("kind") == "named" and set(g["members"]) <= set(lift):
+                    continue  # a found object lifted whole stays one group (its shapes move together)
                 g = group_of.pop(o, None)
                 if g is not None:
                     g["members"] = [x for x in g["members"] if x != o]
@@ -789,6 +861,13 @@ class ProgressiveDesignerLayering(FlatSemanticLayering):
                 "stats": {"mode": "progressive_designer", "n_shapes": 0, "n_layers": 0, "steps": []},
             }
         groups = self._group(regs, rgb, (H, W))
+        detector = getattr(self, "detector", None)  # (rgb) -> [(name, mask)], set by hosts that can run one
+        if detector is not None:
+            say("Naming objects")
+            import contextlib
+
+            with contextlib.suppress(Exception):  # naming is optional; the colour grouping stays
+                groups = self._named_groups(regs, groups, detector(rgb), H * W)
         groups += self._layer_groups(regs, rgb, groups)
         self._after_grouping(regs, groups)
         order, made, dropped = self._arrange(regs, groups)

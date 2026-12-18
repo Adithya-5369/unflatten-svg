@@ -2,7 +2,7 @@
  "kind": "layered",
  "detected": "layered",
  "style": "flat",
- "sec": 12.82,
+ "sec": 26.5,
  "width": 512,
  "height": 512,
  "cropped": null,
@@ -16,9 +16,9 @@
  "quality": "full",
  "detail": "normal",
  "photo": null,
- "layers": 3,
- "shapes": 10,
- "colours": 8,
- "bytes": 2366,
+ "layers": 7,
+ "shapes": 9,
+ "colours": 6,
+ "bytes": 3571,
  "source_key": "d250167eaafd15f8"
 }

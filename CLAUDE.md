@@ -11,7 +11,10 @@ Raster image to editable, layered SVG on a CPU. Site: https://unflatten-svg.verc
   the output stays object groups of designer shapes.
   Grouping (`photo/objects.py`): one `<g data-role="object">` per whole object (blends split, pieces joined,
   CLIP-named or colour-named), `data-role="set"` for many small alike pieces, background parts under the
-  background group. Empty groups are not written.
+  background group. Empty groups are not written. Objects the detector (Florence-2, `photo/models.py` `detect`)
+  finds come first and keep its name; the detector runs alone on the GPU (other models parked in RAM) so the peak
+  stays under 4 GB. Illustrations use the same detector where the photo models are installed
+  (`layered.py` `_named_groups`, kind "named"): the shapes of a found object become one named group.
 - `src/service/jobs.py`: durable job queue (SQLite plus worker threads). Contract: `docs/jobs.md`.
 - `website/`: static site, vanilla JS, no build step, no dependencies.
   - `index.html`/`app.js`/`style.css`: landing page. It does not convert: its buttons and drop box open the studio

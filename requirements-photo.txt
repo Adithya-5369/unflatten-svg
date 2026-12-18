@@ -1,7 +1,11 @@
 # Photo route (src/semantic/photo): named objects, depth order, completed hidden parts, smooth gradient shapes.
 # With these installed, photos and other detailed pictures go to the photo route automatically
 # (set UNFLATTEN_PHOTO=0 to turn it off). A GPU is used when there is one; a CPU works but is slower.
-# First use downloads about 3 GB of models from the Hugging Face Hub (depth, panoptic, SAM, CLIP).
+# First use downloads about 4.5 GB of models from the Hugging Face Hub (detector, depth, panoptic, SAM, CLIP).
+# GPU memory peak stays under 4 GB: the detector (Florence-2) runs alone while the other models wait in RAM.
+# Licences: Depth Anything V2 Base is CC-BY-NC-4.0 (non-commercial); this project is for academic use.
 -r requirements.txt
 torch>=2.1
 transformers>=4.40,<4.50
+einops>=0.8  # Florence-2 detector (its own model code)
+timm>=1.0
