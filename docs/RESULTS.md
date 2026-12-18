@@ -599,3 +599,27 @@ mostly-curved outline uses the corner-based curve fitter. real200 re-run: unchan
 coords 258, group F1 0.330).
 Website rebuilt lean: hero, "what it recognises", converter with Auto / One layer / Layers / Line art, examples
 (one colour, emoji, benchmark), 4-step method, one results table, cite.
+
+## Photo editability vs VTracer (2026-12-18, held-out)
+
+`src/evaluation/photo_editability.py`. 30 COCO val2017 photos (random, seed 0, 2–8 objects of at least 1% of the
+picture, no crowds), 119 objects with human-drawn masks. None was used while developing the photo route. Caveat: the
+panoptic model was trained on COCO train2017 and the detector on data that includes COCO.
+
+Pass@k: the object can be selected with at most k clicks on top-level units (a top-level group or a loose shape),
+covering ≥ 80% of it at ≥ 80% precision (greedy choice, the same for both methods). Names: the label of the one-click
+unit matches the COCO class (synonyms allowed).
+
+| method | Pass@1 | Pass@3 | Pass@10 | median clicks | best-unit IoU | named right | SSIM | L1 | top units | shapes | KB | sec |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| VTracer | 0.00 | 0.01 | 0.04 | > 50 | 0.13 | 0.00 | **0.740** | **0.041** | 3072 | 3072 | 1073 | 0.9 |
+| **ours (photo route)** | **0.57** | **0.62** | **0.63** | **1** | **0.70** | **0.40** | 0.525 | 0.066 | 20 | 710 | 298 | 306 |
+
+- Fewer clicks: ours on 75 objects, VTracer on 10, 34 ties (Wilcoxon p = 3e-15).
+- VTracer copies the pixels better (SSIM higher on the paired test, p = 4e-9): ours redraws objects with few smooth
+  shapes, so photos look painted.
+- Our misses (37% not selectable within 10 clicks) are mostly people in crowds (12), chairs (6), tables (3) and
+  herds (zebras, giraffes): touching instances of one class merged into one group, or furniture left in the
+  background.
+- Wrong names come mostly from a group named after a part or a neighbour it holds ("football helmet", "mound
+  (baseball)" for a player).
