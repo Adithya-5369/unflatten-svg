@@ -38,13 +38,24 @@ MIN_REGION = 0.0005  # share of the picture a closed area needs to become a shap
 BACKDROP_SHARE = 0.06  # an area at the picture's edge at least this big is backdrop (grass, sky), not an object
 MISS, SPILL = 0.03, 0.03  # a fitted shape may miss / overdraw at most these shares (beyond the wobble band)
 STROKE_SHARE = 0.6  # a shape gets the ink as its stroke when ink runs along this share of its visible outline
-INK_HUE = 16.0  # ink pixels lie this close (Lab a*b*) to the pen's own hue
-PEN_L = 15.0  # a thin line may be this much lighter (Lab L*) than the pen's solid strokes
+INK_HUE = 16.0  # solid dark ink lies this close (Lab a*b*) to the pen's own hue
+INK_HAT = (7.0, 20.0, 40.0)  # a thin stroke stands out (Lab) by: on paper >= the first; on a fill, Otsu clipped
+RULING_DE = 12.0  # ink this close (Lab) to a ruling's colour is the ruling
+OFF_DARK, OFF_BUSY = 45.0, 0.12  # a part off the sheet this dark (L*) or this full of 'ink' is a desk
+FILL_DE = 14.0  # colour this far (Lab) from the white paper is filled in
+FILL_SPLIT = 0.6  # a fill covering less of its area than this is an area of its own
+PEN_DE = 15.0  # pens closer than this (Lab) are one pen
+INK_MAX = 0.012  # the thickest pen (a marker), as a share of the long side
+SHADOW_C, SHADOW_SHARE = 8.0, 0.02  # a grey (chroma below), light, big 'fill' is a shadow
+PAPER_L = 30.0  # a paper this dark (Lab L*, a dim photo) is still paper
+PAPER_TINT = 15.0  # paper pixels lie this close (Lab a*b*) to the paper's own tint
 COMPLEXITY = {"circle": 0, "ellipse": 1, "rect": 2, "polygon": 3, "path": 8}  # simpler shapes win near-ties
 COVER = 0.05  # a part covering this share of another part of its object is drawn under it
 NEAR_TIE = 0.03  # a simpler shape wins when its overlap is at most this much lower
 GAP_SHARE = 0.025  # stroke ends this far apart (share of the long side) may be joined
 MIN_ENCLOSED = 0.04  # a sketch's ink closes off at least this share of the picture (lettering, photos: less)
+OPEN_PAPER, OPEN_PIECES, OPEN_UNEVEN = 0.5, 150, 2.0  # an open drawing: paper share, pieces, colour spread
+MIN_FIBRE = 0.08  # paper grain (robust, Lab L*) an open drawing must show
 MAX_UNEVEN = 4.0  # typical colour spread (Lab) inside a sketch's areas; shaded photos spread more
 MIN_NAME_PROB = 0.2  # CLIP must give a name at least this probability, else the group is named by its colour,
 LEAD_PROB, LEAD = 0.1, 1.1  # unless the name has this probability and leads the next noun by this factor
@@ -60,20 +71,30 @@ def _lab(rgb):
 
 
 def _prepare(rgb):
-    """Even out the paper's lighting: returns the corrected picture (paper white) and the paper mask, or None.
+    """Even out the paper's lighting: returns (corrected picture with white paper, paper mask, sheet mask) or None.
 
-    The paper is the lightest large low-colour tone. Its brightness is estimated everywhere by smoothing over the
-    paper pixels only, and every pixel is divided by it, which also removes the paper's tint.
+    The paper is the most common light tone (white, grey, cream, or a coloured sheet). Its colour is estimated
+    everywhere by smoothing over the paper pixels only, and every pixel is divided by it, which also removes the
+    paper's tint. The sheet is the paper's outline with what is drawn on it (its convex hull): a photo of a sheet
+    lying on a desk has desk, hands and shadows outside it.
     """
     import cv2
 
     f = rgb.astype(np.float32)
-    L, C, _ = _lab(rgb)
-    grey = C < 15
+    L, C, lab = _lab(rgb)
+    floor = min(50.0, float(np.percentile(L, 50)))
+    light = floor <= L
+    bins = np.round(lab[..., 1:][light] / 4).astype(int)
+    keys, counts = np.unique(bins, axis=0, return_counts=True)
+    tone = keys[np.argmax(counts)] * 4.0
+    near_tone = light & (np.linalg.norm(lab[..., 1:] - tone, axis=2) < 6)
+    if near_tone.sum() > 50:
+        tone = np.median(lab[..., 1:][near_tone], 0)
+    grey = np.linalg.norm(lab[..., 1:] - tone, axis=2) < PAPER_TINT
     if grey.mean() < 0.2:
         return None
     ref = np.percentile(L[grey], 75)
-    if ref < 55:
+    if ref < PAPER_L:
         return None
     cand = (grey & (L - ref > -20)).astype(np.float32)
     if cand.mean() < 0.15:
@@ -86,61 +107,148 @@ def _prepare(rgb):
         smooth = cv2.GaussianBlur(f[..., c] * cand, (0, 0), sigma) / np.maximum(weight, 1e-4)
         est[..., c] = np.where(weight > 0.05, smooth, global_c)
     out = np.clip(f / np.maximum(est, 1.0) * 255.0, 0, 255).astype(np.uint8)
-    return out, cand > 0
+    paper = cand > 0
+    # the sheet: the paper with the strokes on it closed in, as one piece, and its convex hull
+    k = max(3, int(0.03 * max(rgb.shape[:2]))) | 1
+    disc = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k, k))
+    body = cv2.morphologyEx(paper.astype(np.uint8), cv2.MORPH_CLOSE, disc)
+    cs, _ = cv2.findContours(body, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    sheet = np.ones(paper.shape, bool)
+    if cs:
+        big = max(cs, key=cv2.contourArea)
+        if cv2.contourArea(big) >= 0.2 * paper.size:
+            hull = np.zeros(paper.shape, np.uint8)
+            cv2.drawContours(hull, [cv2.convexHull(big)], -1, 1, -1)
+            sheet = hull > 0
+    return out, paper, sheet
 
 
-def _ink(rgb):
-    """The ink: thin strokes darker than what lies on both sides of them, in one low-colour pen.
+def _off_sheet(sheet, ink, w, flat=None):
+    """What lies off the sheet (desk, hands): the parts outside the sheet that no drawn line borders, or that are
+    dark or busy. A drawn area that runs to the frame (grass along the bottom of a scan) has ink along its border
+    with the paper and is fairly light and calm; the sheet's own edge has no ink, and a desk is dark or patterned."""
+    import cv2
 
-    Returns (mask, colour) or (None, None). A first pass takes the clearly dark pixels to learn the stroke width;
-    then a black-hat filter of a few stroke widths finds thin dark lines wherever they run, on paper or across a
-    coloured fill (a pencil line over a blue cup), while big dark fills (a brown door) are not thin and stay out.
+    off = np.zeros(sheet.shape, bool)
+    if sheet.all():
+        return off
+    n, lab = cv2.connectedComponents((~sheet).astype(np.uint8), connectivity=8)
+    r = max(3, int(round(2 * w)))
+    ring = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * r + 1, 2 * r + 1))
+    along = cv2.dilate(ink.astype(np.uint8), ring) > 0
+    L = _lab(flat)[0] if flat is not None else None
+    for i in range(1, n):
+        part = lab == i
+        band = (cv2.dilate(part.astype(np.uint8), ring) > 0) & sheet
+        edge = band & ~(cv2.erode(band.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0)
+        dark = L is not None and float(np.median(L[part])) < OFF_DARK
+        busy = float(ink[part].mean()) > OFF_BUSY
+        if edge.sum() < 10 or along[edge].mean() < 0.4 or dark or busy:
+            off |= part
+    return off
+
+
+def _rulings(ink, w, lab):
+    """Printed rulings (lined or squared paper): three or more long, straight, parallel lines, and only the ink of
+    their own colour along them (a pencil line drawn along a blue grid line stays). A single long line (a ground
+    line) is drawn and stays."""
+    import cv2
+
+    H, W = ink.shape
+    side = max(H, W)
+    segs = cv2.HoughLinesP(
+        ink.astype(np.uint8),
+        1,
+        np.pi / 360,
+        threshold=int(0.25 * side),
+        minLineLength=int(0.35 * side),
+        maxLineGap=int(max(4, 4 * w)),
+    )
+    out = np.zeros((H, W), np.uint8)
+    if segs is None:
+        return out > 0
+    segs = segs.reshape(-1, 4).astype(float)
+    ang = np.degrees(np.arctan2(segs[:, 3] - segs[:, 1], segs[:, 2] - segs[:, 0])) % 180
+    done = np.zeros(len(segs), bool)
+    for a in np.unique(np.round(ang / 2) * 2):
+        pick = (np.abs(((ang - a) + 90) % 180 - 90) <= 2) & ~done
+        fam = segs[pick]
+        if len(fam) < 3:
+            continue
+        # distinct lines of the family: offsets across the direction a few stroke widths apart
+        t = np.radians(a)
+        offs = np.sort(-np.sin(t) * (fam[:, 0] + fam[:, 2]) / 2 + np.cos(t) * (fam[:, 1] + fam[:, 3]) / 2)
+        if 1 + int((np.diff(offs) > 3 * w).sum()) < 3:
+            continue
+        done |= pick
+        fm = np.zeros((H, W), np.uint8)
+        for x0, y0, x1, y1 in fam:
+            cv2.line(fm, (int(x0), int(y0)), (int(x1), int(y1)), 1, max(3, int(round(2 * w)) + 1))
+        on = (fm > 0) & ink
+        colour = np.median(lab[on], 0)
+        out[on & (np.linalg.norm(lab - colour, axis=2) < RULING_DE)] = 1
+    return out > 0
+
+
+def _ink(rgb, sheet=None):
+    """The ink: thin strokes that stand out from the white paper, in any pen (pencil, black or coloured).
+
+    Returns (mask, colour) or (None, None). A pixel's strength is its distance from the white paper, by darkness or
+    by colour; a top-hat filter of a few stroke widths keeps what is thin, so lines are found on paper or across a
+    fill (a pencil line over a blue cup), while fills (a red dress, a brown door) are wide and stay areas. Dark,
+    low-colour pen is also taken where it is solid. Printed rulings and whatever lies off the sheet are not ink.
     """
     import cv2
     from skimage.filters import threshold_otsu
 
     L, C, lab = _lab(rgb)
     dark = 100.0 - L
+    strength = np.sqrt(dark**2 + C**2).astype(np.float32)
+    side = max(L.shape)
+
+    def tophat(k):
+        disc = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k, k))
+        return cv2.morphologyEx(strength, cv2.MORPH_TOPHAT, disc)
+
+    first = tophat(int(max(9, 0.015 * side)) | 1) > 20
+    if first.sum() < 50:
+        return None, None
+    w0 = _stroke_width(first)
+    hat = tophat(int(max(5, round(3 * w0 + 1), 2.5 * INK_MAX * side)) | 1)
+    # on paper a line only has to stand clear of the paper's grain; inside a fill it must beat the fill's streaks
+    bg = strength - hat
+    on_paper = bg < 10
+    calm = hat[on_paper]
+    lo = max(INK_HAT[0], 3.0 * float(np.percentile(calm, 90))) if calm.size > 50 else INK_HAT[0]
+    hs = hat[hat > 4]
+    hi = float(np.clip(threshold_otsu(hs), *INK_HAT[1:])) if hs.size > 50 else 20.0
+    thin = hat > np.where(on_paper, min(lo, hi), hi)
+    # dark, low-colour pen where it is solid (a black outline wider than the filter)
     low = C < 25
     sample = dark[low & (dark > 8)]
-    if sample.size < 50:
-        return None, None
-    thr = float(np.clip(threshold_otsu(sample), 25, 55))
-    first = (dark > thr) & low
-    w0 = _stroke_width(first) if first.sum() > 50 else 2.0
-    k = int(max(5, round(3 * w0 + 1))) | 1
-    hat = cv2.morphologyEx(
-        L.astype(np.float32), cv2.MORPH_BLACKHAT, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k, k))
-    )
-    hs = hat[low & (hat > 4)]
-    hthr = float(np.clip(threshold_otsu(hs), 20, 45)) if hs.size > 50 else 25.0
-    # one pen has one colour: dark fills of another hue (a brown door) are not ink. A thin line takes some colour
-    # from the fill beside it (JPEG keeps colour at half size), so thin lines may stray further from the pen's hue.
-    core = first & (dark > np.percentile(dark[first], 50)) if first.sum() > 50 else first
+    thr = float(np.clip(threshold_otsu(sample), 25, 55)) if sample.size > 50 else 40.0
+    first_dark = (dark > thr) & low
+    core = first_dark & (dark > np.percentile(dark[first_dark], 50)) if first_dark.sum() > 50 else first_dark
     hue = np.median(lab[core][:, 1:], 0) if core.sum() > 50 else np.zeros(2)
-    off_hue = np.linalg.norm(lab[..., 1:] - hue, axis=2)
-    solid = (dark > thr) & (C < 30) & (off_hue < INK_HUE)
-    # thin lines are judged by how dark they are against the pen itself, not by colour: JPEG gives a pencil line
-    # on a yellow star a yellow cast. A dark fill (a brown trunk) may be narrow, but it is wider than the pen.
-    pen_l = float(np.median(L[solid])) if solid.sum() > 50 else 100.0 - thr
-    thin = (hat > hthr) & (C < 45) & (L - pen_l < PEN_L) & ~solid
+    solid = (dark > thr) & (C < 30) & (np.linalg.norm(lab[..., 1:] - hue, axis=2) < INK_HUE)
+    # a thin stroke is no wider than the pens: wide pieces are fills that only look thin at their edges
     dt = cv2.distanceTransform((solid | thin).astype(np.uint8), cv2.DIST_L2, 3)
     n_t, ids = cv2.connectedComponents(thin.astype(np.uint8), connectivity=8)
     if n_t > 1:
         widest = np.zeros(n_t)
         np.maximum.at(widest, ids.ravel(), dt.ravel())
-        thin &= ~(widest > max(1.5, 1.2 * w0))[ids]
-    ink = solid | thin
-    if ink.mean() < 0.003:  # a coloured pen (blue ballpoint): darkness alone
-        ink = (dark > thr) | (hat > hthr)
-    ink = cv2.medianBlur(ink.astype(np.uint8), 3)
-    n, lab_ids, stats, _ = cv2.connectedComponentsWithStats(ink, connectivity=8)
+        thin &= ~(widest > max(1.5, 1.2 * w0, INK_MAX * side / 2))[ids]
+    ink = cv2.medianBlur((solid | thin).astype(np.uint8), 3) > 0
+    if sheet is not None and not sheet.all():
+        ink &= ~_off_sheet(sheet, ink, w0, rgb)
+    ink &= ~_rulings(ink, w0, lab)
+    n, lab_ids, stats, _ = cv2.connectedComponentsWithStats(ink.astype(np.uint8), connectivity=8)
     keep = np.zeros(n, bool)
     keep[1:] = stats[1:, cv2.CC_STAT_AREA] >= 12
     ink = keep[lab_ids]
     if not ink.any():
         return None, None
-    colour = np.median(rgb[ink & (dark > np.percentile(dark[ink], 40))], 0)
+    colour = np.median(rgb[ink & (strength > np.percentile(strength[ink], 40))], 0)
     return ink, colour
 
 
@@ -233,6 +341,29 @@ def _bridge(ink, w):
     return out > 0
 
 
+def _fills(flat, ink, w, min_area):
+    """Colour filled in on the paper, away from the ink: solid pieces at least min_area big (marker streaks and the
+    paper showing between them are smoothed over)."""
+    import cv2
+
+    L, C, _ = _lab(flat)
+    coloured = np.sqrt((100.0 - L) ** 2 + C**2) > FILL_DE
+    coloured &= ~(cv2.dilate(ink.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0)
+    k = max(3, int(round(w))) | 1
+    coloured = cv2.morphologyEx(coloured.astype(np.uint8), cv2.MORPH_OPEN, np.ones((k, k), np.uint8))
+    coloured = cv2.morphologyEx(coloured, cv2.MORPH_CLOSE, np.ones((2 * k + 1, 2 * k + 1), np.uint8))
+    n, lab, st, _ = cv2.connectedComponentsWithStats(coloured, connectivity=4)
+    keep = np.zeros(n, bool)
+    keep[1:] = st[1:, cv2.CC_STAT_AREA] >= min_area
+    for i in np.nonzero(keep)[0]:
+        if st[i, cv2.CC_STAT_AREA] < SHADOW_SHARE * L.size:
+            continue
+        m = lab == i
+        if float(np.median(C[m])) < SHADOW_C and float(np.median(L[m])) > 40:
+            keep[i] = False  # a shadow cast over the sheet, not colour put on it
+    return keep[lab]
+
+
 def _areas(flat, ink, w):
     """How a drawing divides the page: (unevenness, enclosed). Unevenness is the typical colour spread inside the
     areas the ink closes off (small for flat fills and paper, large for shaded photos); enclosed is the share of the
@@ -277,8 +408,9 @@ def detect_sketch(rgb, force: bool = False) -> dict | None:
     prep = _prepare(rgb)
     if prep is None:
         return None
-    flat, paper = prep
-    ink, _ = _ink(flat)
+    flat, paper, sheet = prep
+    ink, _ = _ink(flat, sheet)
+    paper = paper & sheet
     if ink is None:
         return None
     share = float(ink.mean())
@@ -288,7 +420,10 @@ def detect_sketch(rgb, force: bool = False) -> dict | None:
     pieces = cv2.connectedComponents(ink.astype(np.uint8), connectivity=8)[0] - 1
     L, C, _ = _lab(rgb)
     away = cv2.distanceTransform((~ink & paper).astype(np.uint8), cv2.DIST_L2, 3) > 4
-    grain = float(np.std((L - cv2.GaussianBlur(L.astype(np.float32), (0, 0), 2.0))[away])) if away.any() else 0.0
+    hp = (L - cv2.GaussianBlur(L.astype(np.float32), (0, 0), 2.0))[away]
+    grain = float(np.std(hp)) if hp.size else 0.0
+    # the paper's own grain, robust to the edges of flat digital shapes (zero on digital art, never on paper)
+    fibre = 1.4826 * float(np.median(np.abs(hp - np.median(hp)))) if hp.size else 0.0
     sig = 0.06 * max(rgb.shape[:2])
     pw = cv2.GaussianBlur(paper.astype(np.float32), (0, 0), sig)
     light = cv2.GaussianBlur((L * paper).astype(np.float32), (0, 0), sig) / np.maximum(pw, 1e-4)
@@ -308,9 +443,13 @@ def detect_sketch(rgb, force: bool = False) -> dict | None:
         "thinness": round(float(thinness), 2),
         "pieces": int(pieces),
         "grain": round(grain, 2),
+        "fibre": round(fibre, 2),
         "light_range": round(light_range, 2),
         "texture": round(texture, 2),
     }
+    if not sheet.all():
+        flat = flat.copy()
+        flat[_off_sheet(sheet, ink, w, flat)] = 255
     uneven, enclosed = _areas(flat, ink, w)
     report["uneven"], report["enclosed"] = round(uneven, 2), round(enclosed, 3)
     drawing = (
@@ -323,7 +462,17 @@ def detect_sketch(rgb, force: bool = False) -> dict | None:
         and uneven <= MAX_UNEVEN
     )
     handmade = grain >= 0.35 or light_range >= 4.0 or texture >= 2.5
-    if drawing and (handmade or force):
+    # an open drawing (a stick figure, a face) closes off little: it needs more paper, real paper grain and calm
+    # areas instead (lettering and digital art have no grain, paintings and photos are uneven)
+    open_drawing = (
+        report["paper"] >= OPEN_PAPER
+        and 0.003 <= share <= 0.3
+        and w <= max(4.0, 0.03 * max(rgb.shape[:2]))
+        and thinness <= 2.5
+        and pieces <= OPEN_PIECES
+        and uneven <= OPEN_UNEVEN
+    )
+    if (drawing and (handmade or force)) or (open_drawing and (fibre >= MIN_FIBRE or force)):
         return report
     return None
 
@@ -765,6 +914,9 @@ def _shape_svg(shape, fill, stroke, width, sid):
     if kind in ("polygon", "quad"):
         pts = " ".join(f"{_f(x)},{_f(y)}" for x, y in shape["points"])
         return f'<polygon id="{sid}" points="{pts}" {paint}/>'
+    if kind == "dot":
+        cx, cy, r = _f(shape["cx"]), _f(shape["cy"]), _f(shape["r"])
+        return f'<circle id="{sid}" cx="{cx}" cy="{cy}" r="{r}" fill="{stroke}"/>'
     if kind == "line":
         (x1, y1), (x2, y2) = shape["points"]
         return (
@@ -784,6 +936,7 @@ def _shape_svg(shape, fill, stroke, width, sid):
 
 
 SHAPE_WORD = {
+    "dot": "dot",
     "circle": "circle",
     "ellipse": "ellipse",
     "rect": "rectangle",
@@ -929,10 +1082,14 @@ def build_sketch(rgb, say=None, detector=None, namer=None) -> tuple[str, dict]:
     say("Sketch: evening out the paper")
     prep = _prepare(rgb)
     flat = prep[0] if prep is not None else rgb
-    ink, ink_colour = _ink(flat)
+    sheet = prep[2] if prep is not None else None
+    ink, ink_colour = _ink(flat, sheet)
     if ink is None:
         raise ValueError("no ink found")
     w = _stroke_width(ink)
+    if sheet is not None and not sheet.all():  # desk and hands around the sheet are left out
+        flat = flat.copy()
+        flat[_off_sheet(sheet, ink, w, flat)] = 255
     ink_hex = _hex(ink_colour)
     say(f"Sketch: ink {ink_hex}, strokes about {w:.1f} px wide")
     # close small gaps between strokes so every intended area is shut
@@ -965,6 +1122,35 @@ def build_sketch(rgb, say=None, detector=None, namer=None) -> tuple[str, dict]:
         regions.append(
             {"mask": m, "area": visible, "edge": bool(edge), "colour": colour, "lab": lab, "paper": bool(paper)}
         )
+    # a colour filled in without an outline (a dress, a blue bunny) is an area of its own inside the area around it
+    fills = _fills(flat, ink, w, MIN_REGION * N)
+    fills_p = np.pad(fills, pad, mode="edge")
+    for r in list(regions):
+        inside = fills_p & r["mask"]
+        if inside.sum() < MIN_REGION * N or inside.sum() > FILL_SPLIT * r["mask"].sum():
+            continue
+        n2, lab2, st2, _ = cv2.connectedComponentsWithStats(inside.astype(np.uint8), connectivity=4)
+        for j in range(1, n2):
+            m = lab2 == j
+            visible = int((m & inner).sum())
+            if visible < MIN_REGION * N:
+                continue
+            x, y, bw, bh = st2[j, :4]
+            core = cv2.erode(m.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0
+            use = core & inner if (core & inner).sum() > 30 else m & inner
+            regions.append(
+                {
+                    "mask": m,
+                    "area": visible,
+                    "edge": bool(x == 0 or y == 0 or x + bw >= Wp or y + bh >= Hp),
+                    "colour": np.median(flat_p[use], 0),
+                    "lab": np.median(lab_img[use], 0),
+                    "paper": False,
+                }
+            )
+            r["mask"] = r["mask"] & ~m
+            r["area"] -= visible
+    regions = [r for r in regions if r["area"] >= MIN_REGION * N]
     regions = _merge_pinched(regions, ink_p, closed_p, w)
     # the page: paper-coloured areas at the frame; the backdrop: big coloured areas at the frame
     page = [r for r in regions if r["edge"] and r["paper"]]
@@ -1124,8 +1310,17 @@ def build_sketch(rgb, say=None, detector=None, namer=None) -> tuple[str, dict]:
     # the closed ink, so a line drawn twice is one stroke
     left = closed_p & ~(explained > 0)
     left = cv2.morphologyEx(left.astype(np.uint8), cv2.MORPH_OPEN, np.ones((2, 2), np.uint8)) > 0
-    # nothing shorter than a few stroke widths, and nothing that is only the padding's repeat of the frame
-    strokes = _merge_lines(_open_strokes(left, w, min_len=max(12.0, 5 * w)), closed_p, w)
+    # nothing shorter than a couple of stroke widths, and nothing that is only the padding's repeat of the frame
+    min_len = max(12.0, 2 * w)
+    strokes = _merge_lines(_open_strokes(left, w, min_len=min_len), closed_p, w)
+    # dots (eyes, buttons): ink blobs too short to be a stroke become small filled circles
+    n_d, lab_d, st_d, cen_d = cv2.connectedComponentsWithStats(left.astype(np.uint8), connectivity=8)
+    for j in range(1, n_d):
+        bw, bh, area = st_d[j, 2], st_d[j, 3], st_d[j, 4]
+        if max(bw, bh) < min_len and area >= 0.5 * w * w:
+            c = np.asarray(cen_d[j], float)
+            strokes.append({"kind": "dot", "cx": c[0], "cy": c[1], "r": max(w / 2, float(np.sqrt(area / np.pi))),
+                            "points": np.array([c, c])})
     outline = cv2.dilate(explained, np.ones((int(2 * w) | 1,) * 2, np.uint8)) > 0
 
     def along(s):
@@ -1144,7 +1339,7 @@ def build_sketch(rgb, say=None, detector=None, namer=None) -> tuple[str, dict]:
     # each open stroke joins the object it lies on (else the backdrop it lies on, else its own group)
     stroke_groups = {}
     for k, s in enumerate(strokes):
-        pts = s["points"] if s["kind"] == "line" else _path_points(s)
+        pts = _path_points(s) if s["kind"] == "open" else s["points"]
         ix = np.clip(np.round(pts[:, 0]).astype(int), 0, Wp - 1)
         iy = np.clip(np.round(pts[:, 1]).astype(int), 0, Hp - 1)
         best, best_hits = None, 0
@@ -1169,14 +1364,42 @@ def build_sketch(rgb, say=None, detector=None, namer=None) -> tuple[str, dict]:
             t["curve"] = [tuple(np.asarray(p) - pad for p in seg) for seg in t["curve"]]
         return t
 
+    # every shape and line takes the colour of the pen it was drawn with (the ink along it), one swatch per pen
+    pens = []
+    ink_dark = ink_p & (np.sqrt((100.0 - lab_img[..., 0]) ** 2 + np.hypot(lab_img[..., 1], lab_img[..., 2]) ** 2) > 12)
+
+    ink_dt = cv2.distanceTransform(ink_p.astype(np.uint8), cv2.DIST_L2, 3)
+
+    def pen(pts):
+        """(colour, width) of the ink along the points."""
+        ix = np.clip(np.round(pts[:, 0]).astype(int), 0, Wp - 1)
+        iy = np.clip(np.round(pts[:, 1]).astype(int), 0, Hp - 1)
+        probe = np.zeros((Hp, Wp), np.uint8)
+        probe[iy, ix] = 1
+        probe = cv2.dilate(probe, line) > 0
+        hit = probe & ink_dark
+        if hit.sum() < 5:
+            return ink_hex, w
+        width = float(np.clip(2.0 * np.percentile(ink_dt[probe & ink_p], 85), 0.6 * w, 3.0 * w))
+        lab = np.median(lab_img[hit], 0)
+        for q in pens:
+            if np.linalg.norm(q["lab"] - lab) < PEN_DE:
+                return q["hex"], width
+        pens.append({"lab": lab, "hex": _hex(np.median(flat_p[hit], 0))})
+        return pens[-1]["hex"], width
+
+    for s_ in fitted.values():
+        s_["pen"], s_["width"] = pen(_outline_points(_drawable(s_))) if s_["stroke"] else (None, w)
+    for s_ in strokes:
+        s_["pen"], s_["width"] = pen(_path_points(s_) if s_["kind"] == "open" else s_["points"])
     # names: found on the clean redrawing, which reads like an illustration (the sketch's paper and streaks do not)
     say("Sketch: naming the objects")
     preview = "".join(
-        _shape_svg(shifted(fitted[i]), shapes_r[i]["fill"], ink_hex if fitted[i]["stroke"] else None, w, f"p{i}")
+        _shape_svg(shifted(fitted[i]), shapes_r[i]["fill"], fitted[i]["pen"], fitted[i]["width"], f"p{i}")
         for g in groups
         for i in g["members"]
         if i in fitted
-    ) + "".join(_shape_svg(shifted(s), "none", ink_hex, w, f"s{k}") for k, s in enumerate(strokes))
+    ) + "".join(_shape_svg(shifted(s), "none", s["pen"], s["width"], f"s{k}") for k, s in enumerate(strokes))
     clean = _raster(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}">{preview}</svg>', W, H)
     _name_groups(groups, shapes_r, clean, (pad, H, W), detector, namer)
     used = {}
@@ -1202,14 +1425,14 @@ def build_sketch(rgb, say=None, detector=None, namer=None) -> tuple[str, dict]:
             base = _slug(word)
             word_count[base] = word_count.get(base, 0) + 1
             sid = f"{g['id']}_{base}" + (f"_{word_count[base]}" if word_count[base] > 1 else "")
-            parts.append(_shape_svg(shifted(s), fill, ink_hex if s["stroke"] else None, w, sid))
+            parts.append(_shape_svg(shifted(s), fill, s["pen"], s["width"], sid))
             kinds[s["kind"]] = kinds.get(s["kind"], 0) + 1
         for k in stroke_groups.get(id(g), []):
             s = strokes[k]
             base = _slug(SHAPE_WORD[s["kind"]])
             word_count[base] = word_count.get(base, 0) + 1
             sid = f"{g['id']}_{base}" + (f"_{word_count[base]}" if word_count[base] > 1 else "")
-            parts.append(_shape_svg(shifted(s), "none", ink_hex, w, sid))
+            parts.append(_shape_svg(shifted(s), "none", s["pen"], s["width"], sid))
             kinds[s["kind"]] = kinds.get(s["kind"], 0) + 1
         if not parts:
             continue
@@ -1222,7 +1445,8 @@ def build_sketch(rgb, say=None, detector=None, namer=None) -> tuple[str, dict]:
         parts = []
         for k in loose:
             s = strokes[k]
-            parts.append(_shape_svg(shifted(s), "none", ink_hex, w, f"lines_{SHAPE_WORD[s['kind']]}_{len(parts) + 1}"))
+            sid = f"lines_{SHAPE_WORD[s['kind']]}_{len(parts) + 1}"
+            parts.append(_shape_svg(shifted(s), "none", s["pen"], s["width"], sid))
             kinds[s["kind"]] = kinds.get(s["kind"], 0) + 1
         n_shapes += len(parts)
         # loose lines (a ground line) lie behind the objects, in front of the backdrop
@@ -1240,6 +1464,7 @@ def build_sketch(rgb, say=None, detector=None, namer=None) -> tuple[str, dict]:
         "kinds": kinds,
         "stroke_width": round(w, 2),
         "ink": ink_hex,
+        "pens": [q["hex"] for q in pens] or [ink_hex],
         "colours": [s["hex"] for s in swatches],
     }
     return svg, report
