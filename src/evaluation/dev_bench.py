@@ -53,6 +53,10 @@ _DESIGNER_PRO_FLOAT_KEYS = (
     "detail_gain",
     "guard_de",
     "palette_tail",
+    "sets_conf",
+    "sets_prior",
+    "canvas_rule",
+    "see_through",
 )
 
 

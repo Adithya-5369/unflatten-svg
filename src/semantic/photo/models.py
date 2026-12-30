@@ -12,7 +12,7 @@ import threading
 
 import numpy as np
 
-DEPTH = os.environ.get("UNFLATTEN_DEPTH_MODEL", "depth-anything/Depth-Anything-V2-Base-hf")
+DEPTH = os.environ.get("UNFLATTEN_DEPTH_MODEL", "depth-anything/Depth-Anything-V2-Small-hf")  # Apache-2.0; Base is CC-BY-NC-4.0
 PANOPTIC = os.environ.get("UNFLATTEN_PANOPTIC_MODEL", "facebook/mask2former-swin-large-coco-panoptic")
 CLIP = os.environ.get("UNFLATTEN_CLIP_MODEL", "openai/clip-vit-base-patch32")
 DETECT = os.environ.get("UNFLATTEN_DETECT_MODEL", "microsoft/Florence-2-large")

@@ -305,43 +305,74 @@ class ProgressiveDesignerLayering(FlatSemanticLayering):
         return named + rest
 
     @staticmethod
+    def _shape_overlaps(regs):
+        """Table of the pairs of shapes that share a pixel (full, amodal masks), as a square bool array."""
+        n = len(regs)
+        hits = np.zeros((n, n), bool)
+        box = np.zeros((n, 4), int)
+        for k, r in enumerate(regs):
+            ys, xs = np.flatnonzero(r["full"].any(1)), np.flatnonzero(r["full"].any(0))
+            box[k] = (ys[0], xs[0], ys[-1], xs[-1]) if len(ys) else (0, 0, -1, -1)
+        for a in range(n):
+            y0, x0 = np.maximum(box[a, 0], box[a + 1 :, 0]), np.maximum(box[a, 1], box[a + 1 :, 1])
+            y1, x1 = np.minimum(box[a, 2], box[a + 1 :, 2]), np.minimum(box[a, 3], box[a + 1 :, 3])
+            for i in np.flatnonzero((y0 <= y1) & (x0 <= x1)):
+                part = np.s_[y0[i] : y1[i] + 1, x0[i] : x1[i] + 1]
+                b = a + 1 + int(i)
+                hits[a, b] = hits[b, a] = (regs[a]["full"][part] & regs[b]["full"][part]).any()
+        return hits
+
+    @staticmethod
+    def _block_overlaps(blocks, hits):
+        """Table of the pairs of blocks in which some shape of one overlaps some shape of the other."""
+        shapes = [k for b in blocks for k in b]
+        starts = np.cumsum([0] + [len(b) for b in blocks[:-1]])
+        rows = np.logical_or.reduceat(hits[np.ix_(shapes, shapes)], starts, axis=0)
+        return np.logical_or.reduceat(rows, starts, axis=1)
+
+    @staticmethod
     def _arrange_blocks(blocks, gset, ov):
         """Gather the blocks holding the shapes in `gset` into one contiguous block without changing the render.
 
-        `blocks` is a list of shape-id lists in drawing order and `ov(A, B)` says whether two blocks overlap.
+        `blocks` is a list of shape-id lists in drawing order and `ov` is their overlap table (`_block_overlaps`).
         Blocks lying between the group's blocks move, as units, to just below or just above the gathered run.
 
         Returns (new_blocks, None) on success, or (None, indices of the blocks that cannot be moved).
         """
-        pos = [i for i, b in enumerate(blocks) if any(k in gset for k in b)]
-        lo, hi = pos[0], pos[-1]
-        members = [i for i in range(lo, hi + 1) if i in pos]
-        others = [i for i in range(lo, hi + 1) if i not in pos]
+        members = [i for i, b in enumerate(blocks) if any(k in gset for k in b)]
+        lo, hi = members[0], members[-1]
+        inside = np.zeros(len(blocks), bool)
+        inside[members] = True
+        others = [i for i in range(lo, hi + 1) if not inside[i]]
         # a block may go below the run if it overlaps no group block drawn before it, above if none drawn after it
-        can_below = {x: not any(ov(blocks[x], blocks[m]) for m in members if m < x) for x in others}
-        can_above = {x: not any(ov(blocks[x], blocks[m]) for m in members if m > x) for x in others}
-        bad = [x for x in others if not (can_below[x] or can_above[x])]
+        meets, earlier = ov[np.ix_(others, members)], np.less.outer(members, others).T
+        can_below = ~(meets & earlier).any(1)
+        can_above = ~(meets & ~earlier).any(1)
+        bad = [x for x, below, above in zip(others, can_below, can_above) if not (below or above)]
         if bad:
             return None, bad
-        side = {x: "B" if can_below[x] else "A" for x in others}
+        goes_below = can_below.copy()
         # a block sent above must not overlap a later block sent below: that would swap their order
+        between = ov[np.ix_(others, others)]
         for _ in range(len(others) + 1):
             changed = False
-            for i, x in enumerate(others):
-                if side[x] != "A":
+            for i in range(len(others)):
+                if goes_below[i]:
                     continue
-                for y in others[i + 1 :]:
-                    if side[y] == "B" and ov(blocks[x], blocks[y]):
-                        if can_above[y]:
-                            side[y] = "A"
-                        elif can_below[x]:
-                            side[x] = "B"
-                        else:
-                            return None, [y]
-                        changed = True
-                        break
+                clash = between[i, i + 1 :] & goes_below[i + 1 :]
+                if not clash.any():
+                    continue
+                j = i + 1 + int(clash.argmax())  # the first one
+                if can_above[j]:
+                    goes_below[j] = False
+                elif can_below[i]:
+                    goes_below[i] = True
+                else:
+                    return None, [others[j]]
+                changed = True
             if not changed:
                 break
+        side = {x: "B" if below else "A" for x, below in zip(others, goes_below)}
         run = [k for i in members for k in blocks[i]]
         new = (
             blocks[:lo]
@@ -362,31 +393,14 @@ class ProgressiveDesignerLayering(FlatSemanticLayering):
         Returns (order, made, dropped): the drawing order of all shapes, the accepted groups, and the ids of
         groups that could not be placed.
         """
-        boxes = {}
+        hits = self._shape_overlaps(regs)
+        tables = {}
 
-        def box(k):
-            if k not in boxes:
-                ys = np.flatnonzero(regs[k]["full"].any(1))
-                xs = np.flatnonzero(regs[k]["full"].any(0))
-                boxes[k] = (ys[0], xs[0], ys[-1], xs[-1]) if len(ys) else (0, 0, -1, -1)
-            return boxes[k]
-
-        def ov(A, B):
-            """True if any shape of block A overlaps any shape of block B (full, amodal masks)."""
-            for a in A:
-                ba = box(a)
-                for b in B:
-                    bb = box(b)
-                    y0, x0, y1, x1 = max(ba[0], bb[0]), max(ba[1], bb[1]), min(ba[2], bb[2]), min(ba[3], bb[3])
-                    if (
-                        y0 <= y1
-                        and x0 <= x1
-                        and (
-                            regs[a]["full"][y0 : y1 + 1, x0 : x1 + 1] & regs[b]["full"][y0 : y1 + 1, x0 : x1 + 1]
-                        ).any()
-                    ):
-                        return True
-            return False
+        def ov(blocks):
+            """The overlap table of a block list, kept until the blocks change."""
+            if tables.get("blocks") is not blocks:
+                tables.update(blocks=blocks, table=self._block_overlaps(blocks, hits))
+            return tables["table"]
 
         blocks = [[k] for k in range(len(regs))]
         owner = {k: g["id"] for g in groups for k in g["members"]}
@@ -418,7 +432,7 @@ class ProgressiveDesignerLayering(FlatSemanticLayering):
                 if any(len(b) > 1 and any(k in members for k in b) for b in blocks):
                     new = None
                     break  # a member already sits in a finished group
-                new, bad = self._arrange_blocks(blocks, members, ov)
+                new, bad = self._arrange_blocks(blocks, members, ov(blocks))
                 if new is not None:
                     break
                 biggest = max(regs[k]["farea"] for k in members)
@@ -458,10 +472,12 @@ class ProgressiveDesignerLayering(FlatSemanticLayering):
                     chunk = [rest[0]]
                     cur = blocks
                     for k in rest[1:]:
-                        trial, _ = self._arrange_blocks(cur, set(chunk) | {k}, ov)
+                        trial, _ = self._arrange_blocks(cur, set(chunk) | {k}, ov(cur))
                         if trial is not None:
                             chunk.append(k)
-                    trial, _ = self._arrange_blocks(blocks, set(chunk), ov) if len(chunk) > 1 else (blocks, None)
+                    trial, _ = (
+                        self._arrange_blocks(blocks, set(chunk), ov(blocks)) if len(chunk) > 1 else (blocks, None)
+                    )
                     if trial is None:
                         chunk = chunk[:1]
                         trial = blocks
@@ -690,6 +706,9 @@ class ProgressiveDesignerLayering(FlatSemanticLayering):
             if -1 in lift:  # the canvas seen inside: a new shape in the canvas colour
                 # it runs a little past the rim (canvas colour over canvas: invisible), so no sliver of the rim shows
                 canvas_mask = cv2.dilate(prim.astype(np.uint8), _K3, iterations=3).astype(bool) & (owner < 0)
+                if getattr(self, "islands", False):  # but it is no band around the whole primitive
+                    core = cv2.erode(prim.astype(np.uint8), _K3, iterations=2).astype(bool) & (owner < 0)
+                    canvas_mask &= cv2.dilate(core.astype(np.uint8), _K3, iterations=5).astype(bool)
                 ys, xs = np.nonzero(canvas_mask)
                 regs.append(
                     {
@@ -733,6 +752,66 @@ class ProgressiveDesignerLayering(FlatSemanticLayering):
         made[:] = [g for g in made if g["members"]]
         return order
 
+    @staticmethod
+    def _drop_ghosts(r):
+        """Remove hidden pieces of a shape that no visible part of it reaches.
+
+        A completion fills every place later shapes cover. Inside a frame that can be just the outline of the letter
+        drawn there: a copy of the letter under the letter, which stays behind when the letter is deleted. A hidden
+        part is only believable as the continuation of something visible, so each piece must touch the visible mask.
+        """
+        hidden = r["full"] & ~r["mask"]
+        if not hidden.any():
+            return
+        n, cc = cv2.connectedComponents(r["full"].astype(np.uint8), connectivity=4)
+        if n <= 2:
+            return
+        keep = np.zeros(n, bool)
+        keep[np.unique(cc[r["mask"]])] = True
+        keep[0] = False
+        r["full"] = keep[cc]
+        r["farea"] = int(r["full"].sum())
+
+    @staticmethod
+    def _drop_blank(regs, order, made, bg):
+        """Leave out shapes in the canvas colour that lie on the bare canvas: they show nothing at all."""
+        drawn = np.zeros(regs[0]["mask"].shape, bool)
+        out = []
+        for k in order:
+            r = regs[k]
+            blank = r.get("color") == bg and not ({"grad", "mgrad", "opacity"} & r.keys())
+            if blank and (r["full"] & drawn).sum() <= 0.02 * r["full"].sum():
+                for g in made:
+                    g["members"] = [q for q in g["members"] if q != k]
+                continue
+            drawn |= r["full"]
+            out.append(k)
+        made[:] = [g for g in made if g["members"]]
+        return out
+
+    def _correct_fills(self, paths, members, regs, rgb, exact, errors):
+        """Give a shape its own colour when it was drawn in a wrong one.
+
+        Shapes of slightly different colours can share one palette entry. The detail pass would repair that by
+        drawing a second copy on top, and deleting the copy would then uncover the wrong one.
+        """
+        err, out = errors(paths), list(paths)
+        for k in members:
+            r = regs[k]
+            if "opacity" in r or r["mask"].sum() < self.detail_min or err[r["mask"]].mean() <= self.detail_de:
+                continue
+            tones = np.bincount(exact[r["mask"]])
+            if tones.max() < 0.7 * tones.sum():
+                continue  # really several colours: left to the detail pass
+            fill = _hex(np.median(rgb[r["mask"] & (exact == tones.argmax())], 0))
+            for i, p in enumerate(out):
+                if re.search(rf' id="shape_{k}(_patch)?"', p) and ' fill="#' in p:
+                    out[i] = re.sub(r' fill="#[0-9a-fA-F]+"', f' fill="{fill}"', p)
+        if out == paths:
+            return paths
+        own = np.any([regs[k]["mask"] for k in members], 0)
+        return out if errors(out)[own].mean() < err[own].mean() else paths
+
     def _simplify_layer(self, regs, members, rgb, pal):
         """Merge touching members of similar colour (dE < simplify_de) into single shapes.
 
@@ -757,11 +836,13 @@ class ProgressiveDesignerLayering(FlatSemanticLayering):
             return a
 
         for i, a in enumerate(members):
-            if "opacity" in regs[a]:
+            if "opacity" in regs[a] or "field" in regs[a]:
                 continue
             for b in members[i + 1 :]:
-                if "opacity" in regs[b] or np.linalg.norm(lab[a] - lab[b]) >= self.simplify_de:
+                if "opacity" in regs[b] or "field" in regs[b] or np.linalg.norm(lab[a] - lab[b]) >= self.simplify_de:
                     continue
+                if "part_of" in regs[a] and regs[a]["part_of"] == regs[b].get("part_of"):
+                    continue  # two shapes the shape-set network told apart on purpose
                 if (grown[a] & regs[b]["mask"]).any():
                     parent[find(a)] = find(b)
         clusters = {}
@@ -876,6 +957,15 @@ class ProgressiveDesignerLayering(FlatSemanticLayering):
             order = self._lift_for_primitives(regs, made, order, st_amodal, bg)
         if not getattr(self, "bg_group", True):  # the background surfaces stay whole, but ungrouped
             made = [g for g in made if g.get("kind") != "background"]
+        for r in regs:
+            if "open" in r:  # later completions must not close a hole that was judged to be real
+                r["full"] = r["full"] & ~r["open"]
+                r["farea"] = int(r["full"].sum())
+        if getattr(self, "no_ghosts", False):
+            for r in regs:
+                self._drop_ghosts(r)
+        if getattr(self, "drop_blank", False):
+            order = self._drop_blank(regs, order, made, bg)
         # what each shape draws: its full shape, grown by 1 px under later shapes so no seam shows between them
         later = np.zeros((H, W), bool)
         K3 = np.ones((3, 3), np.uint8)
@@ -963,6 +1053,8 @@ class ProgressiveDesignerLayering(FlatSemanticLayering):
                 # FREE = only what the front shapes REALLY cover; their uncovered pixels away from this shape are not
                 # ours to cover
                 forbid = ((owner < pos[k]) | (later_transl & ~r["full"]) | (raw_uncovered & ~near)) & ~must
+                if "open" in r:
+                    forbid |= cv2.erode(r["open"].astype(np.uint8), K5).astype(bool) & ~must
                 if not getattr(self, "synth_free", True):  # ablation: no FREE pixels beyond the amodal estimate
                     forbid |= (owner > pos[k]) & ~(r["full"] | must)
                 res = None
@@ -978,10 +1070,22 @@ class ProgressiveDesignerLayering(FlatSemanticLayering):
                             )
                 try:
                     if res is None:
-                        res = None if late() else synth_shape(must, forbid, r["full"] | must, hard=uncovered & near)
+                        fine = getattr(self, "true_edges", False)
+                        whole = r["full"] | must
+                        res = None if late() else synth_shape(must, forbid, whole, hard=uncovered & near, faithful=fine)
                 except Exception:
                     res = None
-                if res:
+                if res and getattr(self, "true_edges", False) and res["kind"] in ("path", "polygon"):
+                    # a free-form shape: its hidden part is the simple continuation just found, its visible edge is
+                    # drawn as it is (straight lines, circles, fitted curves), not loosely inside the tolerance band
+                    r["draw"], res = _tag_mask(res["tag"], W, H) & ~forbid | must, None
+                    cover |= drawn(r["draw"])
+                    continue
+                if res and "residual" in res and getattr(self, "one_piece", False):
+                    # a primitive plus a patch would be two elements for one shape: draw their union as one outline
+                    r["draw"] = _tag_mask(res["tag"], W, H) | res["residual"]
+                    cover |= drawn(r["draw"])
+                elif res:
                     r["synth"] = res
                     n_synth[res["kind"]] = n_synth.get(res["kind"], 0) + 1
                     cover |= _tag_mask(res["tag"], W, H)
@@ -1014,7 +1118,12 @@ class ProgressiveDesignerLayering(FlatSemanticLayering):
                     try:
                         from .shape_synth import fit_exact
 
-                        exact_fits[key] = fit_exact(mask, rgb=rgb, vis=mask if vis is None else vis)
+                        exact_fits[key] = fit_exact(
+                            mask,
+                            rgb=rgb,
+                            vis=mask if vis is None else vis,
+                            faithful=getattr(self, "true_edges", False),
+                        )
                     except Exception:
                         exact_fits[key] = None
                 fit = exact_fits[key]
@@ -1211,6 +1320,15 @@ class ProgressiveDesignerLayering(FlatSemanticLayering):
                         else:
                             paths, guarded = safe, {**gcheck, "damaged_px_tight": n_bad_t, "fix": "visible_only"}
                         n_guard += 1
+            if getattr(self, "fix_fill", False) and not late():
+                paths = self._correct_fills(
+                    paths,
+                    it["members"],
+                    regs,
+                    rgb,
+                    exact,
+                    lambda q, o=open_tag: err_of([o, *("    " + p for p in q), "  </g>"]),
+                )
             block = [open_tag, *("    " + p for p in paths)]
             # render feedback inside the pixels this layer owns in the final picture
             own = np.any([regs[k]["mask"] for k in it["members"]], 0)

@@ -437,7 +437,9 @@ class DesignerLayering:
     def _merge_gradients(self, regs, rgb, pal):
         """Merge adjacent regions whose colours form one smooth ramp into one shape with a linear gradient.
 
-        Greedy, closest colours first; a merge is kept only if one ramp explains the union within grad_rms.
+        Greedy, closest colours first; a merge is kept only if one ramp explains the union within grad_rms and, with
+        `ramp_test`, only if the ramp explains it better than one flat colour per region does. Two flat halves of an
+        icon (light and dark side) have a hard step between them: they are two shapes, not a gradient.
         """
         H, W = rgb.shape[:2]
         if len(regs) < 2 or len(regs) > 1500:
@@ -453,6 +455,19 @@ class DesignerLayering:
         lab = rgb2lab(np.clip(pal / 255.0, 0, 1).reshape(1, -1, 3)).reshape(-1, 3)
         alive = {i: {"mask": r["mask"], "colors": {r["color"]}} for i, r in enumerate(regs)}
         parent = list(range(len(regs)))
+        ramp_test = getattr(self, "ramp_test", False)
+
+        def flat_error(i):
+            """(interior mask, squared error of one flat colour on it) of region i; anti-aliased edges left out."""
+            mask = regs[i]["mask"]
+            core = cv2.erode(mask.astype(np.uint8), np.ones((3, 3), np.uint8)).astype(bool)
+            core = core if core.sum() >= 12 else mask
+            colors = rgb[core].astype(np.float64)
+            return core, float(((colors - np.median(colors, 0)) ** 2).sum())
+
+        if ramp_test:
+            for i in alive:
+                alive[i]["core"], alive[i]["sse"] = flat_error(i)
 
         def find(a):
             while parent[a] != a:
@@ -472,8 +487,15 @@ class DesignerLayering:
             rms, ramp = self._fit_grad(rgb, union)
             if ramp is None or rms > self.grad_rms:
                 continue
+            extra = {}
+            if ramp_test:
+                core = alive[root_a]["core"] | alive[root_b]["core"]
+                sse = alive[root_a]["sse"] + alive[root_b]["sse"]
+                if np.sqrt(sse / (3 * core.sum())) <= self._fit_grad(rgb, core)[0]:
+                    continue
+                extra = {"core": core, "sse": sse}
             parent[root_b] = root_a
-            alive[root_a] = {"mask": union, "colors": colors_a | colors_b, "grad": ramp}
+            alive[root_a] = {"mask": union, "colors": colors_a | colors_b, "grad": ramp, **extra}
             del alive[root_b]
         out = []
         for i, a in alive.items():

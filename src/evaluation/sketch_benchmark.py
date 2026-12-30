@@ -1,8 +1,10 @@
 """Sketch benchmark: does a real hand-made drawing come out as an editable, faithful SVG?
 
-Held-out drawings: a random sample (seed 0) of Meta's Amateur Drawings, children's drawings photographed on paper
-(via the Hugging Face copy keshan/amateur_drawings-controlnet-dataset), each with a human-made mask of the drawn
-figure. None of them was seen while the sketch route was built (it was built on synthetic test drawings only).
+Drawings: random samples of Meta's Amateur Drawings (Smith et al., ACM TOG 2023; MIT licence, github
+facebookresearch/AnimatedDrawings), children's drawings photographed on paper (read from the Hugging Face copy
+keshan/amateur_drawings-controlnet-dataset), each with a human-made mask of the drawn figure. The seed-0 sample
+(amateur_sketch) is the development set the real-drawing fixes were tuned on; the seed-1 sample (amateur_sketch_test)
+is disjoint and was scored once, after the fixes.
 
 Methods:
 - ours: the converter as shipped (mode auto: the sketch check decides the route);

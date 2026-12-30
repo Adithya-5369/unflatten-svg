@@ -48,6 +48,7 @@ All coordinates are pixel centres internally; 0.5 is added when writing SVG, whe
 from __future__ import annotations
 
 import os
+import re
 
 import cv2
 import numpy as np
@@ -106,6 +107,27 @@ class _Ctx:
         self.cap = 0.3 * max(1, int(self.allowed.sum())) + 3
         # whole-canvas size: a candidate that leaves the canvas is not free
         self.H, self.W = H, W
+        self.beyond = forbid.copy()  # what a candidate must not cover outside the crop box
+        self.beyond[box] = False
+
+    def escapes(self, kind, tag):
+        """True for a circle or ellipse that leaves the crop box and covers FORBID pixels out there.
+
+        ``ok`` sees the crop box only. An arc fitted to one end of a shape can run far past it.
+        """
+        if kind not in ("circle", "ellipse") or not self.beyond.any():
+            return False
+        num = {k: float(v) for k, v in re.findall(r' (cx|cy|r|rx|ry)="([-0-9.]+)"', tag)}
+        rx, ry = num.get("rx", num.get("r")), num.get("ry", num.get("r"))
+        cx, cy, far = num["cx"] - 0.5, num["cy"] - 0.5, max(rx, ry)
+        if self.x0 <= cx - far and cx + far < self.x1 and self.y0 <= cy - far and cy + far < self.y1:
+            return False
+        turn = re.search(r"rotate\(([-0-9.]+)", tag)
+        t = np.radians(float(turn.group(1))) if turn else 0.0
+        yy, xx = np.nonzero(self.beyond)
+        u = (xx - cx) * np.cos(t) + (yy - cy) * np.sin(t)
+        v = -(xx - cx) * np.sin(t) + (yy - cy) * np.cos(t)
+        return int(((u / rx) ** 2 + (v / ry) ** 2 <= 1).sum()) > self.lim
 
     def ok(self, region):
         """Check a candidate region (bool mask over the crop box).
@@ -237,6 +259,30 @@ def _rect_family(ctx, pts):
         qx, qy = np.abs(u) - (hw - radius), np.abs(v) - (hh - radius)
         dist = np.hypot(np.maximum(qx, 0), np.maximum(qy, 0)) + np.minimum(np.maximum(qx, qy), 0) - radius
         out.append(("rounded_rect", dist <= 0, f'<rect {base} rx="{_num(radius)}"{rot}', 1))
+    return out
+
+
+def _rounded_box(ctx, x0, y0, x1, y1):
+    """Upright rounded rectangles with exactly the shape's box; the radius comes from the area missing in the corners.
+
+    Works for shapes that end at the canvas border too, where the traced outline is continued past the border.
+    """
+    m = (ctx.full | ctx.must).astype(np.uint8)
+    cnts, _ = cv2.findContours(m, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
+    solid = np.zeros_like(m)
+    cv2.drawContours(solid, cnts, -1, 1, -1)
+    w, h = x1 - x0, y1 - y0
+    missing = w * h - float(solid.sum())
+    if missing < 3:
+        return []
+    r_est = np.sqrt(missing / (4 - np.pi))
+    out = []
+    for r in dict.fromkeys(round(min(r_est * k, w / 2, h / 2), 1) for k in (1.0, 0.94, 1.06)):
+        qx = np.abs(ctx.X - (x0 + x1) / 2) - (w / 2 - r)
+        qy = np.abs(ctx.Y - (y0 + y1) / 2) - (h / 2 - r)
+        dist = np.hypot(np.maximum(qx, 0), np.maximum(qy, 0)) + np.minimum(np.maximum(qx, qy), 0) - r
+        tag = f'<rect x="{_num(x0 + 0.5)}" y="{_num(y0 + 0.5)}" width="{_num(w)}" height="{_num(h)}" rx="{_num(r)}"'
+        out.append(("rounded_rect", dist <= 0, tag, 1))
     return out
 
 
@@ -928,6 +974,12 @@ def _score(item):
 
 
 # ------------------------------------------------------------------ main entry
+def _is_round(tag):
+    """True for the tag of a (nearly) square box whose corner radius is (nearly) half its side."""
+    w, h, rx = (float(re.search(rf' {k}="([-0-9.]+)"', tag).group(1)) for k in ("width", "height", "rx"))
+    return abs(w - h) <= 0.05 * max(w, h) and rx >= 0.48 * min(w, h)
+
+
 def synth_shape(
     must: np.ndarray,
     forbid: np.ndarray,
@@ -940,6 +992,7 @@ def synth_shape(
     return_all: bool = False,
     strict_lim: float = 0.04,
     soft: np.ndarray | None = None,
+    faithful: bool = False,
 ):
     """Find the simplest geometry that covers MUST and stays out of FORBID (everything else is FREE).
 
@@ -955,6 +1008,8 @@ def synth_shape(
         return_all: Return every passing candidate, best first, instead of only the best one.
         strict_lim: Allowed error per edge pixel in strict mode.
         soft: Optional sub-pixel coverage (H x W, 0..1) to take the outline from, e.g. from ``soft_alpha``.
+        faithful: Simplify only what is hidden. Edge errors cost more, so a rounded box is not drawn as a plain
+            one, polygons that cut off rounded corners are out, and curves follow visible edges within a pixel.
 
     Returns:
         A dict with ``kind``, ``tag`` (an SVG element without colour or closing ``/>``; see ``paint``), ``nodes``
@@ -964,6 +1019,8 @@ def synth_shape(
     """
     if must.sum() < 12:
         return None  # specks keep their exact outline
+    if faithful:
+        tols = tuple(t for t in tols if t <= 1.0)
     # lines and bars (at most about 4 px thick) get primitives only
     thin = cv2.distanceTransform(np.pad(must, 1).astype(np.uint8), cv2.DIST_L2, 3).max() <= 2.0
     if thin:  # a bar has no hidden extent: it keeps exactly its own pixels
@@ -981,10 +1038,13 @@ def synth_shape(
         if small and n_parts > 2:
             big = np.isin(forbid_labels, [i for i in range(1, n_parts) if i not in small])
             reach = cv2.dilate(big.astype(np.uint8), K3, iterations=2).astype(bool)
-            enclosed = [i for i in small if not (reach & (forbid_labels == i)).any()]
+            # the corners outside a rounded icon that fills the picture are small too, but they are not enclosed
+            rim = np.r_[forbid_labels[0], forbid_labels[-1], forbid_labels[:, 0], forbid_labels[:, -1]]
+            enclosed = [i for i in small if not (reach & (forbid_labels == i)).any() and i not in rim]
             if enclosed:
                 forbid = forbid & ~np.isin(forbid_labels, enclosed)
     ctx = _Ctx(must, forbid, full, hard=hard, strict=strict, strict_lim=strict_lim)
+    err_weight = 0.1 if faithful else 0.12 / ctx.lim  # price of one wrong edge pixel, in nodes
     forbid_near = cv2.dilate(ctx.forbid.astype(np.uint8), K3, iterations=2).astype(bool)
 
     # outline points of the (amodal) shape, sub-pixel, in absolute pixel-centre coordinates.
@@ -1079,6 +1139,10 @@ def synth_shape(
             )
             box = np.array([[bx0, by0], [bx1, by0], [bx1, by1], [bx0, by1]], np.float64)
             candidates += _rect_family(ctx, box)[:1]
+            if faithful:
+                candidates += _rounded_box(ctx, bx0, by0, bx1, by1)
+        if faithful:  # a box as round as its sides allow is a circle: offer it only as one
+            candidates = [c for c in candidates if c[0] != "rounded_rect" or not _is_round(c[2])]
         poly = _polygon(ctx, all_pts, loops_pts[0])
         candidates += poly
         if designer:
@@ -1086,6 +1150,8 @@ def synth_shape(
             if not strict and not any(c[0] in ("regular_polygon", "star") for c in candidates):
                 candidates += _learned_regular(ctx, must, forbid)
         for kind, region, tag, nodes in candidates:
+            if faithful and ctx.escapes(kind, tag):
+                continue
             ok, err = ctx.ok(region)
             if (
                 not ok
@@ -1101,9 +1167,11 @@ def synth_shape(
                 ok = False  # a thin stroke shows any drift along its whole length
             if os.environ.get("DBG_SYNTH"):
                 print("cand", kind, ok, round(err, 1), round(ctx.lim, 1), tag[:90])
+            if ok and faithful and kind == "polygon":
+                ok = _shallow(tag) == 0 and err <= 0.5 * ctx.lim
             cost = COST.get(kind, 0.55 * nodes) + (0.35 * _shallow(tag) if kind == "polygon" else 0.0)
             if ok:  # error relative to the allowed deviation (independent of size)
-                passing.append((cost + 0.12 * err / ctx.lim, {"kind": kind, "tag": tag, "nodes": nodes, "err": err}))
+                passing.append((cost + err_weight * err, {"kind": kind, "tag": tag, "nodes": nodes, "err": err}))
             elif kind in COST and ctx.n >= 1500:
                 # near-primitive: no spill, and the few visible pixels it misses are small patches.
                 # Emit the primitive plus a residual patch for the missed pixels.
@@ -1120,7 +1188,7 @@ def synth_shape(
                     )
                     passing.append(
                         (
-                            cost + 1.0 + 0.0005 * float(residual.sum()),
+                            cost + 1.0 + (err_weight if faithful else 0.0005) * float(residual.sum()),
                             {
                                 "kind": kind,
                                 "tag": tag,
@@ -1147,7 +1215,7 @@ def synth_shape(
     if primitives and len(loops_pts) > 1:  # several parts or holes: one polygon per loop
         from skimage.draw import polygon as draw_polygon
 
-        for eps in (2.5, 1.6, 1.0):
+        for eps in (1.0,) if faithful else (2.5, 1.6, 1.0):
             polys = [cv2.approxPolyDP(P.astype(np.float32).reshape(-1, 1, 2), eps, True)[:, 0, :] for P in loops_pts]
             polys = [verts for verts in polys if len(verts) >= 3]
             n_verts = sum(len(verts) for verts in polys)
@@ -1265,6 +1333,7 @@ def fit_exact(
     rgb: np.ndarray | None = None,
     vis: np.ndarray | None = None,
     whole: bool = False,
+    faithful: bool = False,
 ) -> dict | None:
     """Find the simplest geometry for a shape that must keep exactly its own outline.
 
@@ -1279,6 +1348,8 @@ def fit_exact(
         rgb: Optional input image, used to read the shape's own anti-aliased edges (``soft_alpha``).
         vis: Optional mask of the shape's visible part (passed to ``soft_alpha``).
         whole: The picture is this one shape on a plain page.
+        faithful: A polygon must follow the input's edges about as closely as the fitted outline (``fitted_path_d``)
+            would, so rounded corners are not cut off.
 
     Returns:
         A candidate dict as from ``synth_shape``, or None to keep the traced outline.
@@ -1358,7 +1429,16 @@ def fit_exact(
             return float(np.abs(dif)[care].sum())
 
         base = edge_gap(ref)
+        curved = None
         for cand in cands:
+            if faithful and cand["kind"] == "polygon":
+                if curved is None:
+                    from .progressive import fitted_path_d
+
+                    d = fitted_path_d(mask, alpha, tol=0.6)
+                    curved = edge_gap(_tag_alpha(f'<path d="{d}"', W, H)) if d else base
+                if edge_gap(_tag_alpha(cand["tag"], W, H)) > 1.05 * curved + 0.3:
+                    continue
             cand_alpha = _tag_alpha(cand["tag"], W, H)
             dev = edge_gap(cand_alpha)
             # the recogniser named this shape and the picture is this one shape: on a ragged (JPEG, grain) outline the

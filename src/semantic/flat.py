@@ -683,6 +683,13 @@ class FlatSemanticLayering(DesignerLayering):
         """
         if "solid" in r:
             return _hex(r["solid"]) + (f'" fill-opacity="{r["opacity"]:.2f}' if "opacity" in r else "")
+        if "field" in r:
+            if "grad_id" not in r:
+                from .fields import field_def
+
+                r["grad_id"] = f"grad{len(defs) + 1}"
+                defs.append(field_def(r["field"], r["grad_id"], _hex))
+            return f"url(#{r['grad_id']})"
         if "mgrad" not in r:
             return super()._fill(r, pal, defs)
         if "grad_id" not in r:
@@ -1024,10 +1031,53 @@ class FlatSemanticLayering(DesignerLayering):
                 st["completed"] += 1
                 st["kinds"][kind] = st["kinds"].get(kind, 0) + 1
                 break
+        if getattr(self, "bays", False):
+            self._fill_bays(regs, vis, sorted(alive, key=lambda k: -regs[k]["area"]), succ, reach, st)
         keep = sorted(alive)
         index = {k: q for q, k in enumerate(keep)}
         self._succ = {index[a]: {index[b] for b in succ[a] if b in index} for a in keep}
         return [regs[k] for k in keep]
+
+    @staticmethod
+    def _fill_bays(regs, vis, ids, succ, reach, st, inside=0.6, min_area=60, min_bay=40):
+        """Continue a shape under a smaller part that sits in a bay of its outline (an arm on a shirt).
+
+        When at least `inside` of a touching, smaller part lies within the convex hull of the shape, the shape goes on
+        under it, up to the hull: a straight line between the points where the part's outline leaves the shape. In the
+        SVG-Stack training split the author's shape continues there in 60 % of the files and stops at the part in
+        35 %. Extends the occlusion graph `succ` and never against it.
+        """
+        K = np.ones((3, 3), np.uint8)
+        for k in ids:
+            r = regs[k]
+            if r["area"] < 2.5 * min_area or "opacity" in r:
+                continue
+            V = r["full"]
+            touching = np.unique(vis[cv2.dilate(V.astype(np.uint8), K).astype(bool) & ~V])
+            near = [
+                int(t)
+                for t in touching
+                if t >= 0 and t != k and min_area <= regs[t]["area"] <= r["area"] and "opacity" not in regs[t]
+            ]
+            near = [t for t in near if not reach(t, k)]
+            if not near:
+                continue
+            ys, xs = np.nonzero(V)
+            hull = np.zeros(V.shape, np.uint8)
+            cv2.fillPoly(hull, [cv2.convexHull(np.stack([xs, ys], 1).astype(np.int32))], 1)
+            bay = hull.astype(bool) & ~V
+            if "open" in r:
+                bay &= ~r["open"]
+            for t in near:
+                add = bay & (vis == t)
+                if add.sum() < min_bay or add.sum() < inside * regs[t]["area"] or reach(t, k):
+                    continue
+                r["full"] = r["full"] | add
+                r["farea"] = int(r["full"].sum())
+                r["completed"] = r.get("completed") or "bay"
+                succ[k].add(t)
+                st["completed"] += 1
+                st["kinds"]["bay"] = st["kinds"].get("bay", 0) + 1
 
     def _order(self, regs):
         """Drawing order from the occlusion graph, back to front; ties go to larger whole shapes first."""

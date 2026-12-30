@@ -27,14 +27,25 @@ def main():
     ap.add_argument("--dataset", default="starvector/svg-stack")
     ap.add_argument("--split", default="test")
     ap.add_argument("--scan", type=int, default=20000)
+    ap.add_argument("--start", type=int, default=0, help="first row to read; rows before it are skipped unread")
+    ap.add_argument("--parquet", default=None, help="read this local parquet file instead of the hub dataset")
+    ap.add_argument("--prefix", default="occ", help="file name prefix; files are named <prefix>_<row>.svg")
     args = ap.parse_args()
     os.makedirs(args.out, exist_ok=True)
-    from datasets import load_dataset
+    if args.parquet:
+        import pyarrow.parquet as pq
 
-    ds = load_dataset(args.dataset, split=args.split, streaming=True)
+        col = pq.read_table(args.parquet, columns=["Svg"]).column("Svg").to_pylist()
+        ds = ({"Svg": v} for v in col[args.start :])
+    else:
+        from datasets import load_dataset
+
+        ds = load_dataset(args.dataset, split=args.split, streaming=True)
+        if args.start:
+            ds = ds.skip(args.start)
     kept = 0
-    for i, row in enumerate(ds):
-        if kept >= args.n or i >= args.scan:
+    for i, row in enumerate(ds, start=args.start):
+        if kept >= args.n or i >= args.start + args.scan:
             break
         svg = next((v for v in row.values() if isinstance(v, str) and "<svg" in v), None)
         if not svg or len(svg) > 20000:
@@ -49,10 +60,10 @@ def main():
                 continue  # need at least one genuinely occluded, still-recoverable shape
         except Exception:
             continue
-        with open(os.path.join(args.out, f"occ_{kept:04d}.svg"), "w", encoding="utf-8") as fh:
+        with open(os.path.join(args.out, f"{args.prefix}_{i:06d}.svg"), "w", encoding="utf-8") as fh:
             fh.write(svg)
         kept += 1
-    print(f"kept {kept} of {i + 1} scanned -> {args.out}")
+    print(f"kept {kept} of rows {args.start}..{i} -> {args.out}")
 
 
 if __name__ == "__main__":

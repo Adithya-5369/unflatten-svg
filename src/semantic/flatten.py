@@ -29,7 +29,9 @@ import cv2
 import numpy as np
 
 MAX_INKS = 12
+SOFT = {2: 0.66, 3: 0.58}  # a reduced copy is tried only when the edges are softer than this (see edge_sharpness)
 MIN_HALO = 0.03  # a dirty picture (halos beside its edges) is cleaned if it loses no more than 3% of its inner area
+MIN_GRAIN = 1.5  # grain in the flat areas (Lab units, see worth_cleaning) above which a picture counts as dirty too
 CLEAN_DAMAGE = -1.0  # a clean picture is never repainted: its own anti-aliased edges fit shapes better than any repaint
 
 
@@ -259,10 +261,12 @@ def worth_cleaning(
     """Decide whether repainting a picture with its inks is an improvement.
 
     A dirty picture is cleaned, but never at the cost of a real colour; a clean one only when nothing at all is lost.
-    Three measures are used:
+    Four measures are used:
 
     - halo: share of the pixels just beside each edge that are far from their ink (halos, ringing, JPEG noise).
       A clean drawing has almost none (<= 0.012 on the website examples, against 0.156 on an upscaled logo).
+    - grain: how far a typical inner pixel is from the average of its neighbours (film grain, sensor noise). Zero in
+      a clean drawing.
     - damage: share of the inner pixels that would change colour by more than 6 dE. These are real tones (a page,
       a shadow band) that the inks would merge away.
     - kept: of the pixels that clearly belong to an ink (thin strokes included, which "damage" does not see), the
@@ -278,7 +282,7 @@ def worth_cleaning(
         min_kept: smallest kept share allowed.
 
     Returns:
-        (ok, {"halo", "damage", "kept"}).
+        (ok, {"halo", "grain", "damage", "kept"}).
     """
     labels, colours = ink_map
     H, W = rgb.shape[:2]
@@ -293,6 +297,9 @@ def worth_cleaning(
     band = edge & ~edge1
     halo = float((diff[band] > 10).mean()) if band.any() else 0.0
     damage = float((diff_smooth[~edge] > 6).mean()) if (~edge).any() else 0.0
+    lab = _lab(rgb)
+    rough = np.linalg.norm(lab - cv2.blur(lab, (3, 3)), axis=2)
+    grain = float(np.median(rough[~edge])) if (~edge).any() else 0.0
     # A branch or a butterfly painted over by a neighbouring ink drops "kept".
     lab_src, lab_painted = _lab(rgb if smooth is None else smooth), _lab(painted)
     ink_lab = _lab(colours[None].astype(np.uint8))[0]
@@ -306,8 +313,29 @@ def worth_cleaning(
         if own.sum() >= max(20, 0.0005 * H * W):
             covered = cv2.dilate((painted_ink == k).astype(np.uint8), kernel3) > 0
             kept = min(kept, float((own & covered).sum() / own.sum()))
-    ok = kept >= min_kept and ((halo >= min_halo and damage <= max_damage) or damage <= CLEAN_DAMAGE)
-    return ok, {"halo": round(halo, 3), "damage": round(damage, 4), "kept": round(kept, 3)}
+    dirty = halo >= min_halo or grain >= MIN_GRAIN
+    ok = kept >= min_kept and ((dirty and damage <= max_damage) or damage <= CLEAN_DAMAGE)
+    return ok, {"halo": round(halo, 3), "grain": round(grain, 2), "damage": round(damage, 4), "kept": round(kept, 3)}
+
+
+def edge_sharpness(rgb: np.ndarray) -> float:
+    """How much of the colour step at an edge happens within two pixels (median over the strong edges).
+
+    About 0.72 for a clean drawing at its real size, 0.6 to 0.7 for one enlarged twice and 0.5 for one enlarged three
+    times. Returns 1.0 when there are too few edges to tell.
+    """
+    lab, steps = _lab(rgb), []
+    for a in (lab, lab.transpose(1, 0, 2)):
+        if a.shape[1] < 16:
+            continue
+        across = np.linalg.norm(a[:, 8:] - a[:, :-8], axis=2)
+        within = np.linalg.norm(a[:, 5:-3] - a[:, 3:-5], axis=2)
+        slope = np.linalg.norm(a[:, 4:-4] - a[:, 3:-5], axis=2)
+        steepest = slope == np.max([np.roll(slope, i, 1) for i in range(-3, 4)], 0)
+        strong = steepest & (across > 25)
+        steps.append((within / np.maximum(across, 1))[strong])
+    steps = np.concatenate(steps) if steps else np.zeros(0)
+    return float(np.median(steps)) if len(steps) > 50 else 1.0
 
 
 def prepare_flat(rgb: np.ndarray) -> tuple[tuple[np.ndarray, np.ndarray] | None, dict]:
@@ -319,6 +347,8 @@ def prepare_flat(rgb: np.ndarray) -> tuple[tuple[np.ndarray, np.ndarray] | None,
     1. as it is;
     2. denoised (mean shift: grain and JPEG blocks settle into flat areas, edges stay);
     3. denoised at 1/2 and 1/3 size (a blurry upscale: its wide soft edges become sharp again at its real size).
+       Only when the edges really are soft: the small copy of a sharp picture misses its edges, which looks like
+       halos, and redrawing the picture from it would turn smooth curves into enlarged pixel steps.
 
     Returns:
         (ink_map, info). The ink map may be at any of those sizes; `paint` draws it back at full size. It is returned
@@ -334,6 +364,8 @@ def prepare_flat(rgb: np.ndarray) -> tuple[tuple[np.ndarray, np.ndarray] | None,
     for scale in (1, 2, 3):
         if scale > 1 and min(H, W) / scale < 64:
             break
+        if scale > 1 and edge_sharpness(rgb) >= SOFT[scale]:
+            continue
         for name in ("as-is", "denoised") if scale == 1 else ("denoised",):
             if name == "denoised" and smooth is None:
                 smooth = cv2.pyrMeanShiftFiltering(rgb, 6, 18)
@@ -348,7 +380,7 @@ def prepare_flat(rgb: np.ndarray) -> tuple[tuple[np.ndarray, np.ndarray] | None,
             ok, why = worth_cleaning(rgb, ink_map, smooth=smooth, min_halo=MIN_HALO)
             info.update(why, clean=ok, prep=name if scale == 1 else f"{name} at 1/{scale}")
             # Stop when the picture was cleaned, or when it is already clean and there is nothing to fix.
-            if ok or why["halo"] < MIN_HALO:
+            if ok or (why["halo"] < MIN_HALO and why["grain"] < MIN_GRAIN):
                 return ink_map, info
             # Dirty, but this form would lose something: remember it and try the next form.
             if first is None:

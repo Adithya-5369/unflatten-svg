@@ -205,6 +205,8 @@ def _fit_outline(P: np.ndarray, tol: float, line_tol: float):
         c = R.mean(0)
         _, _, vt = np.linalg.svd(R - c)
         u = vt[0] if vt[0] @ (Q[-1] - Q[0]) >= 0 else -vt[0]
+        if np.abs(u).min() * np.hypot(*(Q[-1] - Q[0])) <= 0.5:  # half a pixel off level or upright: make it so
+            u = np.round(u)
         return c, u
 
     def is_line(Q):
@@ -215,7 +217,8 @@ def _fit_outline(P: np.ndarray, tol: float, line_tol: float):
         u = d / L
         nv = np.array([-u[1], u[0]])
         x, y = (Q - Q[0]) @ u, (Q - Q[0]) @ nv
-        c2 = np.polyfit(x, y, 2)[0]
+        k = 3 if len(Q) >= 12 else 0  # the blurred corners at both ends would look like a bow
+        c2 = np.polyfit(x[k : len(x) - k], y[k : len(x) - k], 2)[0]
         c, uu = line_fit(Q)
         res = np.abs((Q - c) @ np.array([-uu[1], uu[0]]))
         sag = abs(c2) * (L / 2) ** 2  # a long gentle arc has a small but steady bow
@@ -316,6 +319,52 @@ def _fit_outline(P: np.ndarray, tol: float, line_tol: float):
     return segs
 
 
+def _round_loop(P: np.ndarray, dev: float = 0.45):
+    """A closed outline that is a circle or an ellipse, as four cubics (the way drawing programs write one).
+
+    None when any outline point is more than `dev` pixels off. An ellipse is only tried when no circle fits.
+    """
+    circle = _fit_circle_pts(P)
+    if circle is None or len(P) < 16:
+        return None
+    cx, cy, r = circle
+    if np.abs(np.hypot(P[:, 0] - cx, P[:, 1] - cy) - r).max() <= dev:
+        a = b = r
+        t = 0.0
+    else:
+        (cx, cy), (wa, wb), deg = cv2.fitEllipse(P.astype(np.float32))
+        a, b, t = wa / 2, wb / 2, np.radians(deg)
+        if not np.isfinite([cx, cy, a, b]).all() or min(a, b) < 2:
+            return None
+        if abs(np.sin(2 * t)) < 0.05:  # (almost) upright: make it so
+            t = np.pi / 2 * round(t / (np.pi / 2))
+        u = np.c_[P[:, 0] - cx, P[:, 1] - cy] @ np.array([[np.cos(t), -np.sin(t)], [np.sin(t), np.cos(t)]])
+        if (np.abs(np.hypot(u[:, 0] / a, u[:, 1] / b) - 1) * min(a, b)).max() > dev:
+            return None
+    k = 0.5522847
+    unit = np.array(
+        [
+            [1, 0],
+            [1, k],
+            [k, 1],
+            [0, 1],
+            [-k, 1],
+            [-1, k],
+            [-1, 0],
+            [-1, -k],
+            [-k, -1],
+            [0, -1],
+            [k, -1],
+            [1, -k],
+            [1, 0],
+        ]
+    )
+    q = unit * [a, b] @ np.array([[np.cos(t), np.sin(t)], [-np.sin(t), np.cos(t)]]) + [cx, cy]
+    if cv2.contourArea(P.astype(np.float32), True) * cv2.contourArea(q.astype(np.float32), True) < 0:
+        q = q[::-1]  # same direction as the traced loop: holes stay holes under either fill rule
+    return [q[i : i + 4] for i in (0, 3, 6, 9)]
+
+
 def fitted_path_d(
     mask: np.ndarray,
     soft: np.ndarray | None = None,
@@ -356,7 +405,9 @@ def fitted_path_d(
         q0 = approximate_polygon(P, 0.6)  # a 1-px sliver collapses to a line: not a shape
         if len(q0) - (1 if np.allclose(q0[0], q0[-1]) else 0) < 3:
             continue
-        segs = (_fit_outline(P, tol, line_tol) or _fit_loop(P, np.ones(len(P)), tol)) if len(P) >= 12 else None
+        segs = None
+        if len(P) >= 12:
+            segs = _round_loop(P) or _fit_outline(P, tol, line_tol) or _fit_loop(P, np.ones(len(P)), tol)
         if segs:
             loops.append(segs)
         else:

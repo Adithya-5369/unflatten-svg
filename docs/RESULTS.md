@@ -1,5 +1,19 @@
 # Designer layering for any raster (2026-12-05)
 
+> **Correction (2026-12-21), read before quoting any number below.** This file is a lab notebook. A later
+> audit found:
+> - realval2 (500) was scored first on 2026-12-05 and then re-scored after at least seven later changes, and one
+>   setting (`palette_tail`) was kept partly on its realval2 result. realval2, real200 (both halves), the 147 random
+>   files and the 8 complex files are therefore **validation sets**, not clean held-out tests.
+> - The only sets scored exactly once are the Underdraw-protocol emoji set (2026-12-06; a tie with VTracer overall)
+>   and the sketch test set (2026-12-19).
+> - In the realval2 table, Open Vectorizer's SSIM lead is significant (paired Wilcoxon p = 7e-23, OV better on 372 of
+>   500 files), not "n.s.".
+> - The engine changed after the last flat-artwork run (shape synthesis rewrite, learned shape recogniser,
+>   detector-named groups), so these numbers do not describe the current code.
+>
+> The numbers in the README come from a fresh set (SVG-Stack val rows from 40000 on), scored once on a frozen version.
+
 `src/semantic/designer.py` (colour art) and `src/semantic/lineart.py` (two-tone line art).
 `ProgressiveLayeredGenerator` routes automatically: line art goes to LineArtLayering, detailed art to DesignerLayering,
 and simple flat icons stay on progressive primitives with amodal completion.
@@ -475,7 +489,7 @@ tolerance 1.5, 16 colours, mode Auto); dev_bench variant `openvec`. New ablation
 `synth_free=0` (FREE pixels, i.e. the area behind front shapes, become FORBIDDEN in occlusion-constrained synthesis),
 `exact_fit=0` (no exact refit of traced fallbacks), `shape_synth=0` (no shape synthesis at all).
 
-**SVG-Stack sets** (all 200/500/500 scenes; paired Wilcoxon vs ours; realval2 = held-out, nothing tuned on it):
+**SVG-Stack sets** (all 200/500/500 scenes; paired Wilcoxon vs ours; realval2 was meant as held-out but was re-scored later, see the correction at the top):
 
 | set | method | SSIM | hidden IoU (rm) | z-acc | coords | sec |
 |---|---|---|---|---|---|---|
@@ -492,7 +506,7 @@ tolerance 1.5, 16 colours, mode Auto); dev_bench variant `openvec`. New ablation
 | | ours, exact_fit=0 | 0.982 (p=1e-7) | 0.717 | 0.917 | 296 | 3.4 |
 | | ours, shape_synth=0 | 0.977 (p=1e-30) | 0.709 (p=1e-5) | 0.921 | 702 | 1.9 |
 | realval2 | **ours** | 0.984 | **0.683** | 0.933 | **237** | 4.3 |
-| | Open Vectorizer | 0.985 (n.s. mean; per-image W/L 372/123 for OV) | 0.522 | 0.808 | 638 | 0.1 |
+| | Open Vectorizer | 0.985 (OV better, p=7e-23; per-image W/L 372/123 for OV) | 0.522 | 0.808 | 638 | 0.1 |
 | | VTracer | 0.963 | 0.614 | 0.937 | 789 | 0.01 |
 | | ours, synth_free=0 | 0.983 | 0.679 (p=0.005) | 0.933 | 242 | 4.3 |
 | | ours, exact_fit=0 | 0.983 (p=1e-12) | 0.682 | 0.933 | 289 | 2.3 |

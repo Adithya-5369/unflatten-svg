@@ -17,22 +17,26 @@ could have made: real geometric shapes, hidden parts drawn whole, every layer na
   checked as it is added, and a layer that makes the picture worse is undone.
 - **It knows what it is looking at.** A one-colour icon becomes one path (one layer); line art keeps full detail with
   strokes grouped into rings, text and parts; colour artwork gets the full layered treatment.
-- **Small and local.** Runs on a laptop CPU, from a few seconds for a simple icon to under a minute for detailed artwork. No GPU needed: the one learned part, a 1 MB shape recogniser, ships in the repo and runs through OpenCV.
+- **Small and local.** Runs on a laptop CPU, from a few seconds for a simple icon to under a minute for detailed artwork. The icon, artwork and sketch routes need no GPU: their one learned part, a 1 MB shape recogniser, ships in the repo
+  and runs through OpenCV. The optional photo route (below) uses large models and a GPU when present.
 
 ## Results
 
-500 held-out designer SVGs from SVG-Stack, rendered and converted back, so every hidden shape has a ground truth.
+500 designer SVGs from SVG-Stack that were never used during development (validation split, rows 40000-44825),
+rendered and converted back, so every hidden shape has a ground truth. Scored once, on a frozen version of this code,
+under a protocol written before the run (2026-12-30).
 
 | Method | Pixel match (SSIM) | Hidden-shape IoU | Layer order | Coordinates |
 |---|---|---|---|---|
-| **Ours** | **0.9855** | **0.683** | **0.937** | **203** |
-| Open Vectorizer | 0.9846 | 0.522 | 0.808 | 638 |
-| VTracer | 0.9627 | 0.614 | 0.937 | 789 |
+| **Ours** | **0.992** | **0.704** | 0.923 | **265** |
+| VTracer | 0.962 | 0.617 | **0.927** | 962 |
+| Open Vectorizer | 0.968 | 0.530 | 0.786 | 1035 |
 
-Same pixel accuracy as the best flat vectoriser, with hidden shapes recovered and a third of the coordinates.
-On a re-built Underdraw-protocol emoji benchmark (200 icons, 860 covered shapes) our completions are better than
-VTracer's where both find the shape (p-hIoU 0.306 vs 0.236); touching parts of exactly the same colour still merge.
-Full numbers, ablations and the history of every change: [docs/RESULTS.md](docs/RESULTS.md).
+Partly hidden shapes come back whole more often (+0.087 hidden IoU over VTracer, 95 % CI 0.070-0.103), with less than
+a third of the coordinates. Layer order is level with VTracer. On a re-built Underdraw-protocol emoji set (200 icons,
+860 covered shapes) an earlier version tied with VTracer overall (hidden IoU 0.251 vs 0.255): where both find the shape
+our completions are better, but touching parts of exactly the same colour still merge, which costs matches.
+Development history: [docs/RESULTS.md](docs/RESULTS.md).
 
 ## Inference
 
@@ -72,7 +76,7 @@ a panoptic segmenter and SAM find and name the objects, a depth model and occlus
 which, hidden parts are completed (an envelope under a card comes back as one rectangle, plank seams continue under
 objects), and each object is drawn with a few smooth gradient shapes. Textured objects such as a flower cluster
 become one motif repeated with `<use>`. Each object is a `<g data-role="object">` with its parts inside. A GPU is
-used when present. The first run downloads about 3 GB of models. Set `UNFLATTEN_PHOTO=0` to keep the older route.
+used when present. The first run downloads about 4.5 GB of models. Set `UNFLATTEN_PHOTO=0` to keep the older route.
 
 ### Python
 
